@@ -53,6 +53,7 @@ internal static partial class Tests
                 await TestHardening();
                 await TestExtensionStatus();
                 await TestRenders(args.FirstOrDefault());
+                await TestLinuxInterface();
                 return true;
             }, CancellationToken.None).ContinueWith(run => run, TaskScheduler.Default).Unwrap();
             TestParsing();

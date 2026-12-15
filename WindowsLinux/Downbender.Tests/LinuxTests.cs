@@ -10,7 +10,45 @@ internal static partial class Tests
     {
         TestLinuxPaths();
         TestLinuxFileManager();
+        TestDesktopEntry();
         await Task.CompletedTask;
+    }
+
+    // Checks that need Avalonia's UI thread (bitmaps, windows); run inside the headless session.
+    private static async Task TestLinuxInterface()
+    {
+        using (var icon = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(DesktopEntry.MenuIcon())))
+            Check(icon.PixelSize == new Avalonia.PixelSize(256, 256), "Give the app menu a 256 px icon");
+        await Task.CompletedTask;
+    }
+
+    private static void TestDesktopEntry()
+    {
+        Check(DesktopEntry.Quote("/home/a b/Down\"bender$1%.AppImage") == "\"/home/a b/Down\\\\\"bender\\\\$1%%.AppImage\"",
+            "Quote the launcher in Exec as the Desktop Entry specification requires");
+        Check(DesktopEntry.Quote("/a\\b`c") == "\"/a\\\\\\\\b\\\\`c\"", "Escape backslashes and backticks in Exec");
+        Check(DesktopEntry.Content("/opt/D.AppImage").Split('\n', StringSplitOptions.RemoveEmptyEntries).SequenceEqual([
+                "[Desktop Entry]", "Type=Application", "Name=Downbender", "Comment=Download manager for video, audio and files",
+                "Exec=\"/opt/D.AppImage\" %u", "Icon=downbender", "Terminal=false", "Categories=Network;FileTransfer;",
+                "MimeType=x-scheme-handler/downbender;", "StartupWMClass=Downbender"
+            ]), "Describe Downbender for the app menu and downbender:// links");
+
+        string data = Path.Combine(Root, "xdg-data");
+        var commands = new List<string[]>();
+        byte[] icon = [1, 2, 3];
+        bool first = DesktopEntry.Install("/home/a/D.AppImage", data, () => icon, commands.Add);
+        string entry = Path.Combine(data, "applications", "downbender.desktop");
+        Check(first && File.Exists(entry) && File.ReadAllBytes(Path.Combine(data, "icons", "hicolor", "256x256", "apps", "downbender.png"))
+              .SequenceEqual(icon), "Install the desktop entry and its icon");
+        Check(commands.Count == 2
+              && commands[0].SequenceEqual(["xdg-mime", "default", "downbender.desktop", "x-scheme-handler/downbender"])
+              && commands[1].SequenceEqual(["update-desktop-database", Path.Combine(data, "applications")]),
+            "Make Downbender the handler of downbender:// links");
+        Check(!DesktopEntry.Install("/home/a/D.AppImage", data, () => icon, commands.Add) && commands.Count == 2,
+            "Leave an unchanged desktop entry alone");
+        Check(DesktopEntry.Install("/home/a/Apps/D.AppImage", data, () => icon, commands.Add) && commands.Count == 4
+              && File.ReadAllText(entry).Contains("Exec=\"/home/a/Apps/D.AppImage\" %u"),
+            "Follow the AppImage when it moves");
     }
 
     private static void TestLinuxFileManager()

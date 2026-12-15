@@ -137,6 +137,12 @@ public partial class App : Application
             try { UrlScheme.Register(); }
             catch (Exception) { }
         }
+        else if (OperatingSystem.IsLinux() && Desktop.Launcher() is { } launcher)
+        {
+            // The app menu entry, which also makes downbender:// links open this copy.
+            try { DesktopEntry.Install(launcher, LinuxPaths.DataHome(), DesktopEntry.MenuIcon, LinuxFileManager.Start); }
+            catch (Exception) { }
+        }
         // The tray icon, completion notices, clipboard offer and links of the real window.
         var surfaces = new Surfaces(window, session, Instance!.Preferences, system: true, startupLink);
         startupLink = null;
