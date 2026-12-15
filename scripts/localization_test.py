@@ -52,6 +52,8 @@ def keys(paths, pattern):
     found = {}
     for path in paths:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.strip().startswith(("//", "///", "*")):
+                continue
             for match in pattern.finditer(line):
                 text = next(group for group in match.groups() if group is not None)
                 found.setdefault(unescape(text) if pattern is not AXAML_KEY else text.strip(), f"{path.relative_to(ROOT)}:{number}")
