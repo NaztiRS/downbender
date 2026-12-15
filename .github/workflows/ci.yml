@@ -1,10 +1,34 @@
 name: CI
 
+# The Windows and Linux app: runs only when something they build from changes, so a change to the
+# website or the README starts no job. The macOS app has its own workflow (macos.yml).
 on:
   workflow_dispatch:
   push:
     branches: [main, linux]
+    paths:
+      - 'WindowsLinux/**'
+      - 'ChromeExtension/**'
+      - 'Tests/DownbenderCoreTests/Fixtures/**'
+      - 'Sources/DownbenderCore/Version.swift'
+      - 'scripts/bundle-desktop.py'
+      - 'scripts/bundle_desktop_test.py'
+      - 'global.json'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.github/workflows/ci.yml'
   pull_request:
+    paths:
+      - 'WindowsLinux/**'
+      - 'ChromeExtension/**'
+      - 'Tests/DownbenderCoreTests/Fixtures/**'
+      - 'Sources/DownbenderCore/Version.swift'
+      - 'scripts/bundle-desktop.py'
+      - 'scripts/bundle_desktop_test.py'
+      - 'global.json'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.github/workflows/ci.yml'
 
 jobs:
   windows:
@@ -128,27 +152,3 @@ jobs:
           retention-days: 14
           compression-level: 0
           if-no-files-found: error
-
-  lint:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install linters
-        run: brew install swiftformat swiftlint
-      - name: SwiftFormat
-        run: swiftformat --lint .
-      - name: SwiftLint
-        run: swiftlint --strict --quiet
-
-  test:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: swift build
-      - name: Test
-        # `swift test` can silently run 0 tests when Testing.framework is not
-        # picked up (see scripts/test.sh), so assert that tests actually ran.
-        run: |
-          swift test 2>&1 | tee test-output.log
-          grep -Eq "Test run with [1-9][0-9]* tests" test-output.log
