@@ -1,0 +1,40 @@
+using System.Runtime.Versioning;
+
+namespace Downbender;
+
+/// <summary>
+/// The browser extension dialog on Linux: browsers found on the PATH, registrations in their
+/// folders (LinuxHostFolders), and the extension copied where the browser can keep loading it.
+/// </summary>
+[SupportedOSPlatform("linux")]
+internal sealed class LinuxExtensionHost : IExtensionHost
+{
+    private readonly Lazy<string> folder = new(() => ExtensionCopy.Ensure(
+        Path.Combine(AppContext.BaseDirectory, "ChromeExtension"), Path.Combine(RunningCopy.DataFolder, "ChromeExtension")));
+
+    public string ExtensionFolder => folder.Value;
+    public bool HasExtension => File.Exists(Path.Combine(ExtensionFolder, "manifest.json"));
+
+    public IReadOnlyList<ExtensionBrowser> Browsers() =>
+        BrowserBridge.Supported.Where(b => Locate(b) != null || BrowserBridge.IsConnected(b.Id)).Select(b => b.Id).ToList();
+
+    public bool SnapOnly => File.Exists("/snap/bin/chromium") && BrowserBridge.Supported.All(b => Locate(b) == null);
+
+    public bool IsConnected(ExtensionBrowser browser) => BrowserBridge.IsConnected(browser);
+    public ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser) => BrowserBridge.ConnectedThrough(browser);
+    public ExtensionStatus Status(ExtensionBrowser browser) => BrowserBridge.Status(browser);
+    public DateTimeOffset? HeardUnidentified(ExtensionBrowser browser) => BrowserBridge.HeardUnidentified(browser);
+    public void Connect(ExtensionBrowser browser) => BrowserBridge.Connect(browser);
+    public void Disconnect(ExtensionBrowser browser) => BrowserBridge.Disconnect(browser);
+
+    public void OpenExtensionsPage(ExtensionBrowser browser)
+    {
+        var info = BrowserBridge.Info(browser);
+        string program = Locate(info) ?? throw new FileNotFoundException($"{info.Name} is not installed.");
+        LinuxFileManager.Start([program, info.ExtensionsPage]);
+    }
+
+    public void ShowFolder() => FileShell.Open(ExtensionFolder);
+
+    private static string? Locate(ExtensionBrowserInfo browser) => BrowserBridge.LocateLinux(browser, BrowserBridge.PathDirs(), File.Exists);
+}

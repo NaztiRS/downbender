@@ -175,7 +175,7 @@ public partial class MainWindow : Window, IQueueSurface
         if (notices.Count > 0) ShowNotice(string.Join(" ", notices));
         if (Live)
         {
-            if (OperatingSystem.IsWindows()) ConnectBrowserOnStart();
+            if (Desktop.Integrated) ConnectBrowserOnStart();
             StartUpdateChecks();
         }
         Address.Focus();
@@ -680,7 +680,7 @@ public partial class MainWindow : Window, IQueueSurface
     // connect or disconnect each browser.
     private async void BrowserClicked(object? sender, RoutedEventArgs e)
     {
-        if (!OperatingSystem.IsWindows() || analysis != null) return;
+        if (!Desktop.Integrated || analysis != null) return;
         try
         {
             var owner = sender as Window ?? this;
@@ -695,7 +695,6 @@ public partial class MainWindow : Window, IQueueSurface
 
     // A connection registered by another copy (an older folder or another extracted ZIP) moves to
     // this one. The pipe name does not depend on the copy, so links keep arriving either way.
-    [SupportedOSPlatform("windows")]
     private void ConnectBrowserOnStart()
     {
         try

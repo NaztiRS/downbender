@@ -11,7 +11,7 @@ using Avalonia.Media;
 
 namespace Downbender;
 
-/// <summary>What the browser extension dialog does to Windows; tests use their own.</summary>
+/// <summary>What the browser extension dialog does to Windows or Linux; tests use their own.</summary>
 internal interface IExtensionHost
 {
     /// <summary>Downbender's ChromeExtension folder, the one the browser loads unpacked.</summary>
@@ -35,6 +35,8 @@ internal interface IExtensionHost
     void Disconnect(ExtensionBrowser browser);
     void OpenExtensionsPage(ExtensionBrowser browser);
     void ShowFolder();
+    /// <summary>True when the only Chromium browser is a Snap, which cannot start Downbender (Linux).</summary>
+    bool SnapOnly => false;
 }
 
 [SupportedOSPlatform("windows")]
@@ -82,9 +84,12 @@ internal sealed class BrowserExtensionDialog : Window
     public const string NotSetUpText = "Not set up";
     public const string WaitingText = "Registered — waiting for the extension";
     public const string ConnectedText = "Connected";
+    public const string SnapText = "Chromium installed as a Snap can't talk to Downbender. Install Google Chrome, Brave, "
+        + "Microsoft Edge or Chromium from its own package to use the extension.";
 
     private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#ABABB2"));
     private readonly IExtensionHost? host;
+    private readonly bool linux;
     private readonly Action? startListening, stopListening;
     private readonly StackPanel status = new() { Spacing = 12 };
     // Browsers installed from this dialog, with the state the host reported right after: until that
@@ -105,16 +110,19 @@ internal sealed class BrowserExtensionDialog : Window
     /// browser is connected (the window starts receiving links) and <paramref name="stopListening"/>
     /// after the last one is disconnected.
     /// </summary>
-    public static Task ShowAsync(Window owner, Action? startListening = null, Action? stopListening = null, IExtensionHost? host = null)
+    public static Task ShowAsync(Window owner, Action? startListening = null, Action? stopListening = null, IExtensionHost? host = null,
+        bool? linux = null)
     {
-        host ??= OperatingSystem.IsWindows() ? new WindowsExtensionHost() : null;
-        var dialog = new BrowserExtensionDialog(host, startListening, stopListening);
+        host ??= OperatingSystem.IsWindows() ? new WindowsExtensionHost()
+            : OperatingSystem.IsLinux() ? new LinuxExtensionHost() : null;
+        var dialog = new BrowserExtensionDialog(host, startListening, stopListening, linux ?? OperatingSystem.IsLinux());
         return dialog.ShowDialog(owner);
     }
 
-    private BrowserExtensionDialog(IExtensionHost? host, Action? startListening, Action? stopListening)
+    private BrowserExtensionDialog(IExtensionHost? host, Action? startListening, Action? stopListening, bool linux)
     {
         this.host = host;
+        this.linux = linux;
         this.startListening = startListening;
         this.stopListening = stopListening;
         Title = "Downbender";
@@ -373,6 +381,7 @@ internal sealed class BrowserExtensionDialog : Window
                 break;
             case Phase.NoBrowsers:
                 status.Children.Add(Caption("Install Google Chrome, Brave, Microsoft Edge, or Chromium first"));
+                if (host?.SnapOnly == true) status.Children.Add(Paragraph(SnapText));
                 break;
             case Phase.Ready when selected is { } browser:
                 RenderBrowser(browser);
@@ -434,8 +443,10 @@ internal sealed class BrowserExtensionDialog : Window
                 if (shared != null)
                     status.Children.Add(Paragraph($"{info.Name} uses the connection of {shared}. Disconnecting {shared} disconnects {info.Name} too."));
                 string copied = installing.ContainsKey(browser) ? "Its path is copied" : "Show folder copies its path";
+                // Windows hides AppData; on Linux the folder is in ~/.local, which the folder picker hides.
                 status.Children.Add(Paragraph($"In {info.Name}, turn on Developer mode, choose Load unpacked and select the "
-                    + $"ChromeExtension folder. {copied}: if the folder is hidden, paste it into the Folder box."));
+                    + $"ChromeExtension folder. {copied}: "
+                    + (linux ? "in the folder picker, press Ctrl+L and paste it." : "if the folder is hidden, paste it into the Folder box.")));
                 status.Children.Add(Caption($"Already loaded? Click its reload button on the extensions page or restart {info.Name}. "
                     + "This says Connected once Downbender Companion reaches Downbender."));
                 if (state.Unidentified != null)
@@ -447,7 +458,7 @@ internal sealed class BrowserExtensionDialog : Window
             if (state.Own) buttons.Children.Add(ActionButton("Disconnect", () => DisconnectAsync(browser), "danger"));
         }
         status.Children.Add(buttons);
-        if (browser is ExtensionBrowser.Brave or ExtensionBrowser.Chromium)
+        if (!linux && browser is ExtensionBrowser.Brave or ExtensionBrowser.Chromium)
             status.Children.Add(Caption("Brave and Chromium share one connection on Windows."));
     }
 }

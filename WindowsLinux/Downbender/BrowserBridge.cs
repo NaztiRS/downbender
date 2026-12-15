@@ -308,6 +308,22 @@ public static class BrowserBridge
         return registered.FirstOrDefault(path => path.Replace('/', '\\').EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && exists(path));
     }
 
+    /// <summary>
+    /// The browser's program on Linux: the first of its commands found in <paramref name="pathDirs"/>
+    /// (the PATH). Snap packages are passed over: their confinement keeps them from starting Downbender.
+    /// </summary>
+    internal static string? LocateLinux(ExtensionBrowserInfo browser, IEnumerable<string> pathDirs, Func<string, bool> exists)
+    {
+        foreach (string dir in pathDirs.Where(d => d.Length > 0 && !IsInside(d, "/snap")))
+        foreach (string command in browser.LinuxCommands)
+            if (Path.Combine(dir, command) is var path && exists(path)) return path;
+        return null;
+    }
+
+    /// <summary>The folders of the PATH.</summary>
+    internal static string[] PathDirs() =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+
     // The executables of HKLM/HKCU\SOFTWARE\Clients\StartMenuInternet\*\shell\open\command.
     [SupportedOSPlatform("windows")]
     private static List<string> RegisteredBrowsers()

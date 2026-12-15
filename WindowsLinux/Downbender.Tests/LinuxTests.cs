@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Downbender;
 
 // Linux behaviour, tested through injected environment, paths and fakes so it runs on macOS too.
@@ -13,6 +14,7 @@ internal static partial class Tests
         TestDesktopEntry();
         TestExtensionCopy();
         TestLinuxBrowserFolders();
+        TestLinuxBrowserSearch();
         await Task.CompletedTask;
     }
 
@@ -94,7 +96,69 @@ internal static partial class Tests
     {
         using (var icon = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(DesktopEntry.MenuIcon())))
             Check(icon.PixelSize == new Avalonia.PixelSize(256, 256), "Give the app menu a 256 px icon");
-        await Task.CompletedTask;
+        await TestLinuxExtensionDialog();
+    }
+
+    private sealed class LinuxFakeHost(params ExtensionBrowser[] installed) : IExtensionHost
+    {
+        public readonly HashSet<ExtensionBrowser> Registered = [];
+        public string ExtensionFolder => Path.Combine(Root, "stable-extension");
+        public bool HasExtension => true;
+        public bool SnapOnly { get; init; }
+        public IReadOnlyList<ExtensionBrowser> Browsers() => installed;
+        public bool IsConnected(ExtensionBrowser browser) => Registered.Contains(browser);
+        public ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser) => null;
+        public ExtensionStatus Status(ExtensionBrowser browser) =>
+            Registered.Contains(browser) ? ExtensionStatus.Waiting : ExtensionStatus.NotSetUp;
+        public void Connect(ExtensionBrowser browser) => Registered.Add(browser);
+        public void Disconnect(ExtensionBrowser browser) => Registered.Remove(browser);
+        public void OpenExtensionsPage(ExtensionBrowser browser) { }
+        public void ShowFolder() { }
+    }
+
+    private static async Task TestLinuxExtensionDialog()
+    {
+        var owner = new Avalonia.Controls.Window { Width = 900, Height = 700 };
+        owner.Show();
+        Task shown = Task.CompletedTask;
+        async Task<Avalonia.Controls.Window> Open(IExtensionHost host)
+        {
+            shown = BrowserExtensionDialog.ShowAsync(owner, null, null, host, linux: true);
+            Check(await Until(() => owner.OwnedWindows.Count == 1), "Open the browser extension dialog on Linux");
+            return owner.OwnedWindows[0];
+        }
+        async Task Close(Avalonia.Controls.Window dialog)
+        {
+            dialog.Close();
+            await shown;
+        }
+
+        var snap = await Open(new LinuxFakeHost { SnapOnly = true });
+        Check(await Until(() => Texts(snap).Any(t => t.StartsWith("Chromium installed as a Snap can't talk to Downbender."))),
+            "Explain that a Snap browser cannot use the extension");
+        await Close(snap);
+
+        var dialog = await Open(new LinuxFakeHost(ExtensionBrowser.Chrome));
+        var install = await Until(() => dialog.GetVisualDescendants().OfType<Avalonia.Controls.Button>()
+            .Any(b => b.IsEffectivelyVisible && b.Content as string == "Install extension"));
+        dialog.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Content as string == "Install extension")
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Check(install && await Until(() => Texts(dialog).Any(t => t.Contains("Ctrl+L"))),
+            "Tell Linux users how to reach the hidden extension folder");
+        Check(!Texts(dialog).Any(t => t.Contains("AppData") || t.Contains("Windows") || t.Contains("File Explorer")),
+            "Keep Windows words out of the Linux extension dialog");
+        await Settle();
+        await Close(dialog);
+        owner.Close();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void TestLinuxBrowserSearch()
+    {
+        Check(BrowserBridge.LocateLinux(BrowserBridge.Info(ExtensionBrowser.Chrome), ["/usr/bin"], p => p == "/usr/bin/google-chrome-stable")
+              == "/usr/bin/google-chrome-stable", "Find Chrome on the PATH");
+        Check(BrowserBridge.LocateLinux(BrowserBridge.Info(ExtensionBrowser.Chromium), ["/snap/bin"], _ => true) == null,
+            "Pass over Snap browsers, which cannot start Downbender");
     }
 
     private static void TestDesktopEntry()
