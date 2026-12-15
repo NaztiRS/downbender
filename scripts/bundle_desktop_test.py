@@ -360,6 +360,14 @@ class LinuxTests(unittest.TestCase):
         self.assertNotIn("Windows", readme)
         self.assertNotIn("AppData", readme)
 
+    def test_notice_covers_the_linux_binaries(self):
+        notice = (bundle.ROOT / "NOTICE").read_text(encoding="utf-8")
+        self.assertIn("yt-dlp_linux.zip", notice)
+        self.assertIn("BtbN", notice)
+        self.assertIn(bundle.LINUX.ffmpeg_source.name, notice)
+        self.assertIn("Linux desktop runtime", notice)
+        self.assertIn("AppImage", notice)
+
     def test_linux_ffmpeg_source_notice_names_the_linux_build(self):
         notice = bundle.ffmpeg_source_notice()
         self.assertIn(bundle.LINUX.ffmpeg_source.name, notice)
