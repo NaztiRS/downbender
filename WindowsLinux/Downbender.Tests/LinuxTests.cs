@@ -22,6 +22,7 @@ internal static partial class Tests
         TestLinuxBrowserSearch();
         TestLinuxCaller();
         TestLinuxNotifications();
+        TestLinuxDesktopDetails();
         TestLinuxCookies();
         TestLinuxEngine();
         await Task.CompletedTask;
@@ -79,11 +80,11 @@ internal static partial class Tests
         string stable = Path.Combine(folder, "data", "ChromeExtension"), dataHome = Path.Combine(folder, "share");
         Directory.CreateDirectory(bundled);
         File.WriteAllText(Path.Combine(bundled, "manifest.json"), "{\"version\":\"1\"}");
-        LinuxStartup.Integrate("/home/a/D.AppImage", dataHome, () => [1], _ => { }, bundled, stable);
+        LinuxStartup.Integrate("/home/a/D.AppImage", dataHome, Path.Combine(folder, "config"), () => [1], _ => { }, bundled, stable);
         Check(File.Exists(Path.Combine(dataHome, "applications", "downbender.desktop"))
               && File.ReadAllText(Path.Combine(stable, "manifest.json")) == "{\"version\":\"1\"}", "Set up the menu entry and the extension copy on start");
         File.WriteAllText(Path.Combine(bundled, "manifest.json"), "{\"version\":\"2\"}");
-        LinuxStartup.Integrate("/home/a/D.AppImage", dataHome, () => [1], _ => { }, bundled, stable);
+        LinuxStartup.Integrate("/home/a/D.AppImage", dataHome, Path.Combine(folder, "config"), () => [1], _ => { }, bundled, stable);
         Check(File.ReadAllText(Path.Combine(stable, "manifest.json")) == "{\"version\":\"2\"}",
             "Bring an updated extension to the browser's copy on the next start");
     }
@@ -248,7 +249,7 @@ internal static partial class Tests
             "Explain folder problems on Linux without blaming Windows");
         Check(ErrorHints.For("ERROR: cannot decrypt v11 cookies: no key found", system)!.Detail.Contains("keyring"),
             "Pass the system on to the cookie hints");
-        Check(SettingsWindow.TrayNoteFor(system) == "Closing the window keeps downloads going from the tray."
+        Check(SettingsWindow.TrayNoteFor(system) == "Closing the window keeps downloads going from the tray icon, when the desktop shows one."
               && !SettingsWindow.CookiesNoteFor(system).Contains("Windows")
               && SettingsWindow.TrayNoteFor(DesktopSystem.Windows) == "Closing the window keeps downloads going from the notification area."
               && SettingsWindow.CookiesNoteFor(DesktopSystem.Windows).EndsWith("Firefox works best on Windows."),
@@ -264,6 +265,9 @@ internal static partial class Tests
         const DesktopSystem linux = DesktopSystem.Linux;
         Check(Cookies.Installed(p => p == "/home/a/snap/firefox/common/.mozilla/firefox", linux, "/home/a").Select(b => b.Id)
               .SequenceEqual(["firefox"]), "Find Firefox installed as a Snap");
+        Check(Cookies.Installed(p => p == "/home/a/.config/mozilla/firefox", linux, "/home/a").Select(b => b.Id).SequenceEqual(["firefox"])
+              && Cookies.Installed(p => p == "/home/a/snap/chromium/common/chromium", linux, "/home/a").Count == 0,
+            "List only the profile folders yt-dlp reads on Linux");
         Check(Cookies.Installed(p => p == "/home/a/.config/google-chrome" || p == "/home/a/.mozilla/firefox", linux, "/home/a")
               .Select(b => b.Id).SequenceEqual(["firefox", "chrome"]), "Find the Linux browsers' profile folders");
         Check(Cookies.For(linux).All(b => b.Support == CookieSupport.Works && b.Warning == null)
@@ -275,6 +279,41 @@ internal static partial class Tests
         Check(Cookies.DescribeFailure("ERROR: database is locked (cookie)", linux) is
               { Title: "Close your browser first", ActionId: ErrorHints.Retry } locked && !locked.Detail.Contains("Windows"),
             "Explain a busy cookie file without Windows words");
+    }
+
+    private static void TestLinuxDesktopDetails()
+    {
+        // M2: the desktop answers later; the queue never waits for it.
+        var job = Guid.NewGuid();
+        var content = new ToastContent("Download complete", "Clip", DeepLink.ShowWindow, "Show in folder", DeepLink.Reveal(job));
+        var answer = new TaskCompletionSource<uint>();
+        DeepLink? opened = null;
+        var sink = new FreedesktopNotifications((_, _) => answer.Task, _ => { }, link => opened = link, markup: true);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Check(sink.Show(content) && clock.Elapsed < TimeSpan.FromSeconds(1), "Show a notification without waiting for the desktop");
+        answer.SetResult(7);
+        sink.OnAction(7, "action");
+        Check(opened == DeepLink.Reveal(job), "Follow a notification's button once the desktop numbered it");
+        sink.Available = false;
+        Check(!sink.Show(content), "Fall back to the sound when the desktop has no notifications");
+
+        LinuxTray.Seen(":1.42");
+        bool shown = LinuxTray.HostAvailable();
+        LinuxTray.Seen("");
+        Check(shown && !LinuxTray.HostAvailable(), "Follow the tray as the desktop shows and hides it");
+
+        // M8: the extension folder never moves on Linux.
+        Check(MainWindow.MovedNotice(linux: true) == "Downbender moved, so the browser connection now uses this copy."
+              && MainWindow.MovedNotice(linux: false).Contains("Show folder"), "Word the moved notice for each system");
+
+        // M9: what Downbender starts must not run inside the AppImage's mount.
+        var start = LinuxDesktop.StartInfo(["xdg-open", "/home/a/Downloads"], Env(("HOME", "/home/a"), ("APPDIR", "/tmp/.mount_x"),
+            ("PATH", "/tmp/.mount_x/usr/bin:/usr/local/bin:/usr/bin")));
+        Check(start.WorkingDirectory == "/home/a" && start.Environment["PATH"] == "/usr/local/bin:/usr/bin"
+              && !start.Environment.ContainsKey("APPIMAGE") && !start.Environment.ContainsKey("APPDIR")
+              && !start.Environment.ContainsKey("OWD") && !start.Environment.ContainsKey("ARGV0")
+              && start.ArgumentList.SequenceEqual(["/home/a/Downloads"]) && !start.UseShellExecute,
+            "Start programs outside the AppImage's mount and variables");
     }
 
     private static void TestLinuxNotifications()
@@ -332,6 +371,10 @@ internal static partial class Tests
         Check(lookup.ParentOf(123) == 77 && lookup.ParentOf(999) == null, "Read a process's parent from /proc");
         Check(lookup.Image(123) == new ProcessImage("chrome", "/opt/google/chrome/chrome") && lookup.OwnerOf(5) == null,
             "Read a process's program from /proc");
+        Directory.CreateDirectory(Path.Combine(proc, "124"));
+        File.CreateSymbolicLink(Path.Combine(proc, "124", "exe"), "/opt/google/chrome/chrome (deleted)");
+        Check(lookup.Image(124) == new ProcessImage("chrome", "/opt/google/chrome/chrome"),
+            "Recognise a browser that was updated while it runs");
     }
 
     private static void TestLinuxBrowserSearch()
@@ -365,10 +408,10 @@ internal static partial class Tests
                 "MimeType=x-scheme-handler/downbender;", "StartupWMClass=Downbender"
             ]), "Describe Downbender for the app menu and downbender:// links");
 
-        string data = Path.Combine(Root, "xdg-data");
+        string data = Path.Combine(Root, "xdg-data"), config = Path.Combine(Root, "xdg-mime-config");
         var commands = new List<string[]>();
         byte[] icon = [1, 2, 3];
-        bool first = DesktopEntry.Install("/home/a/D.AppImage", data, () => icon, commands.Add);
+        bool first = DesktopEntry.Install("/home/a/D.AppImage", data, config, () => icon, commands.Add);
         string entry = Path.Combine(data, "applications", "downbender.desktop");
         Check(first && File.Exists(entry) && File.ReadAllBytes(Path.Combine(data, "icons", "hicolor", "256x256", "apps", "downbender.png"))
               .SequenceEqual(icon), "Install the desktop entry and its icon");
@@ -376,11 +419,19 @@ internal static partial class Tests
               && commands[0].SequenceEqual(["xdg-mime", "default", "downbender.desktop", "x-scheme-handler/downbender"])
               && commands[1].SequenceEqual(["update-desktop-database", Path.Combine(data, "applications")]),
             "Make Downbender the handler of downbender:// links");
-        Check(!DesktopEntry.Install("/home/a/D.AppImage", data, () => icon, commands.Add) && commands.Count == 2,
+        Check(DesktopEntry.Install("/home/a/D.AppImage", data, config, () => icon, commands.Add) && commands.Count == 4,
+            "Ask again for the link handler when the desktop did not record it");
+        // What xdg-mime writes once it worked.
+        Directory.CreateDirectory(config);
+        File.WriteAllText(Path.Combine(config, "mimeapps.list"), "[Default Applications]\nx-scheme-handler/downbender=downbender.desktop\n");
+        Check(!DesktopEntry.Install("/home/a/D.AppImage", data, config, () => icon, commands.Add) && commands.Count == 4,
             "Leave an unchanged desktop entry alone");
-        Check(DesktopEntry.Install("/home/a/Apps/D.AppImage", data, () => icon, commands.Add) && commands.Count == 4
+        Check(DesktopEntry.Install("/home/a/Apps/D.AppImage", data, config, () => icon, commands.Add) && commands.Count == 6
               && File.ReadAllText(entry).Contains("Exec=\"/home/a/Apps/D.AppImage\" %u"),
             "Follow the AppImage when it moves");
+        Check(!DesktopEntry.Install("/home/a/Apps/D\nX.AppImage", data, config, () => icon, commands.Add)
+              && File.ReadAllText(entry).Contains("Exec=\"/home/a/Apps/D.AppImage\" %u") && commands.Count == 6,
+            "Never write a desktop entry for a path with a line break");
     }
 
     private static void TestLinuxFileManager()

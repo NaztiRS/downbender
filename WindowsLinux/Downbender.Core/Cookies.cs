@@ -17,7 +17,7 @@ public enum CookieSupport
 /// <param name="ProfileFolder">
 /// Where yt-dlp looks for the profile on Windows, relative to %APPDATA% (Roaming) or %LOCALAPPDATA%.
 /// </param>
-/// <param name="LinuxFolders">Where yt-dlp looks for the profile on Linux, relative to the home folder.</param>
+/// <param name="LinuxFolders">Where yt-dlp looks for the profile on Linux, relative to the home folder (yt-dlp's cookies.py).</param>
 public sealed record CookieBrowser(string Id, string Name, CookieSupport Support, bool Roaming, string ProfileFolder, string[] LinuxFolders)
 {
     /// <summary>The warning Settings shows under the picker for this browser, or null when it just works.</summary>
@@ -62,15 +62,16 @@ public static class Cookies
     private static readonly CookieBrowser[] Windows =
     [
         new("firefox", "Firefox", CookieSupport.Works, Roaming: true, @"Mozilla\Firefox\Profiles",
-            [".mozilla/firefox", "snap/firefox/common/.mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox"]),
+            [".config/mozilla/firefox", ".mozilla/firefox", ".var/app/org.mozilla.firefox/config/mozilla/firefox",
+             ".var/app/org.mozilla.firefox/.mozilla/firefox", "snap/firefox/common/.mozilla/firefox"]),
         new("chrome", "Google Chrome", CookieSupport.Blocked, Roaming: false, @"Google\Chrome\User Data", [".config/google-chrome"]),
         new("edge", "Microsoft Edge", CookieSupport.Unreliable, Roaming: false, @"Microsoft\Edge\User Data", [".config/microsoft-edge"]),
         new("brave", "Brave", CookieSupport.Unreliable, Roaming: false, @"BraveSoftware\Brave-Browser\User Data",
             [".config/BraveSoftware/Brave-Browser"]),
         new("opera", "Opera", CookieSupport.CloseFirst, Roaming: true, @"Opera Software\Opera Stable", [".config/opera"]),
         new("vivaldi", "Vivaldi", CookieSupport.CloseFirst, Roaming: false, @"Vivaldi\User Data", [".config/vivaldi"]),
-        new("chromium", "Chromium", CookieSupport.CloseFirst, Roaming: false, @"Chromium\User Data",
-            [".config/chromium", "snap/chromium/common/chromium"]),
+        // yt-dlp reads Chromium only from ~/.config/chromium, never the Snap's folder.
+        new("chromium", "Chromium", CookieSupport.CloseFirst, Roaming: false, @"Chromium\User Data", [".config/chromium"]),
     ];
 
     // On Linux no browser keeps its cookie file locked or encrypts it for itself alone: yt-dlp reads

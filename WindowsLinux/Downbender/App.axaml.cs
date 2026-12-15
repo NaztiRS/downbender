@@ -144,7 +144,7 @@ public partial class App : Application
         {
             // The app menu entry (which also makes downbender:// links open this copy) and the
             // extension copy the browser loads, refreshed after an update.
-            LinuxStartup.Integrate(launcher, LinuxPaths.DataHome(), DesktopEntry.MenuIcon, LinuxDesktop.Start,
+            LinuxStartup.Integrate(launcher, LinuxPaths.DataHome(), LinuxPaths.ConfigHome(), DesktopEntry.MenuIcon, LinuxDesktop.Start,
                 LinuxExtensionHost.BundledFolder, LinuxExtensionHost.StableFolder);
         }
         // The tray icon, completion notices, clipboard offer and links of the real window.

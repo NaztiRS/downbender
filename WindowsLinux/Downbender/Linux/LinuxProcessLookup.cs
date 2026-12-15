@@ -26,6 +26,9 @@ internal sealed class LinuxProcessLookup(string proc = "/proc") : IProcessLookup
         try
         {
             string? target = new FileInfo(Path.Combine(proc, process.ToString(CultureInfo.InvariantCulture), "exe")).LinkTarget;
+            // A program replaced on disk while it runs (a browser updated by apt) reads "<path> (deleted)".
+            const string Deleted = " (deleted)";
+            if (target?.EndsWith(Deleted, StringComparison.Ordinal) == true) target = target[..^Deleted.Length];
             return target == null ? null : new ProcessImage(Path.GetFileName(target), target);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }

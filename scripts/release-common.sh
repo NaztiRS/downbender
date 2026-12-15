@@ -17,10 +17,15 @@ check_ci() {
       echo "error: the $job CI job failed for $commit; fix it before releasing" >&2
       exit 1
       ;;
+    "")
+      # ci.yml only runs for changes to what the apps are built from, so a commit may have none.
+      echo "warning: no $job CI job ran for $commit: either CI has not started yet, or this commit" \
+        "changed nothing the $job app is built from. Check the latest $job run, or start the CI" \
+        "workflow on this commit from the Actions tab." >&2
+      ;;
     *)
-      echo "warning: the $job CI job has not finished for $commit (${result:-no run yet}), so this" \
-        "build has not been started on $job yet. Run the CI workflow on a branch with this commit" \
-        "first, or watch the $job job after the release pushes main." >&2
+      echo "warning: the $job CI job has not finished for $commit ($result). Wait for it, or watch" \
+        "it after the release." >&2
       ;;
   esac
 }

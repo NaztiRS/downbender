@@ -91,7 +91,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow() : this(new Preferences(), new Session(), null, null) { }
 
     internal static string TrayNoteFor(DesktopSystem system) => system == DesktopSystem.Linux
-        ? "Closing the window keeps downloads going from the tray."
+        ? "Closing the window keeps downloads going from the tray icon, when the desktop shows one."
         : "Closing the window keeps downloads going from the notification area.";
 
     internal static string CookiesNoteFor(DesktopSystem system) =>

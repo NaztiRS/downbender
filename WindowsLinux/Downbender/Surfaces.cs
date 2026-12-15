@@ -57,6 +57,8 @@ internal sealed class Surfaces : IDisposable
     {
         // Windows always shows the notification area; GNOME shows a tray only with AppIndicator.
         this.trayHost = trayHost ?? (OperatingSystem.IsLinux() ? LinuxTray.HostAvailable : () => true);
+        // Learned in the background, so the first close already knows whether there is a tray.
+        if (system && OperatingSystem.IsLinux()) LinuxTray.Watch();
         this.window = window;
         this.session = session;
         this.preferences = preferences;

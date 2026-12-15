@@ -706,6 +706,11 @@ public partial class MainWindow : Window, IQueueSurface
 
     // A connection registered by another copy (an older folder or another extracted ZIP) moves to
     // this one. The pipe name does not depend on the copy, so links keep arriving either way.
+    // On Linux the extension folder stays where it was (ExtensionCopy), so the browser needs nothing.
+    internal static string MovedNotice(bool linux) => linux
+        ? "Downbender moved, so the browser connection now uses this copy."
+        : "Downbender moved, so the browser connection now uses this copy. If your browser reports an error for Downbender Companion, load it again from Browser extension → Show folder.";
+
     private void ConnectBrowserOnStart()
     {
         try
@@ -717,7 +722,7 @@ public partial class MainWindow : Window, IQueueSurface
             string? previous = BrowserBridge.RegisteredPath();
             BrowserBridge.Register(true);
             if (previous == null || !File.Exists(previous))
-                ShowNotice("Downbender moved, so the browser connection now uses this copy. If your browser reports an error for Downbender Companion, load it again from Browser extension → Show folder.");
+                ShowNotice(MovedNotice(OperatingSystem.IsLinux()));
         }
         catch (Exception error)
         {

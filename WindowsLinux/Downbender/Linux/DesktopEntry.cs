@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -50,14 +51,18 @@ internal static class DesktopEntry
 
     /// <summary>
     /// Writes the entry and its 256 px icon under <paramref name="dataHome"/> when they changed, then
-    /// registers the link handler. True when anything was written.
+    /// registers the link handler, also again when the desktop has not recorded it (an earlier
+    /// xdg-mime failed) in <paramref name="configHome"/>/mimeapps.list. True when it did anything.
+    /// A launcher path with a line break or another control character, which the desktop file
+    /// format cannot hold, is left alone.
     /// </summary>
-    internal static bool Install(string launcher, string dataHome, Func<byte[]> icon, Action<string[]> run)
+    internal static bool Install(string launcher, string dataHome, string configHome, Func<byte[]> icon, Action<string[]> run)
     {
+        if (launcher.Any(char.IsControl)) return false;
         string applications = Path.Combine(dataHome, "applications");
         bool changed = Write(Path.Combine(applications, FileName), Encoding.UTF8.GetBytes(Content(launcher)));
         changed |= Write(Path.Combine(dataHome, "icons", "hicolor", "256x256", "apps", IconName + ".png"), icon());
-        if (!changed) return false;
+        if (!changed && HandlesLinks(Path.Combine(configHome, "mimeapps.list"))) return false;
         foreach (string[] command in new[] { ["xdg-mime", "default", FileName, MimeType], new[] { "update-desktop-database", applications } })
         {
             // Without these tools the entry still shows in the menu; links may need a new session.
@@ -65,6 +70,17 @@ internal static class DesktopEntry
             catch (Exception) { }
         }
         return true;
+    }
+
+    // xdg-mime default writes "x-scheme-handler/downbender=downbender.desktop" there.
+    private static bool HandlesLinks(string mimeApps)
+    {
+        try
+        {
+            return File.Exists(mimeApps) && Regex.IsMatch(File.ReadAllText(mimeApps),
+                $@"(?m)^{Regex.Escape(MimeType)}={Regex.Escape(FileName)};?\s*$");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>The app icon (Assets/AppIcon.png, 440 px) as the 256 px PNG the hicolor theme expects.</summary>

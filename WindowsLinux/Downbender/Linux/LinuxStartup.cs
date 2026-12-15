@@ -7,10 +7,10 @@ namespace Downbender;
 /// </summary>
 internal static class LinuxStartup
 {
-    public static void Integrate(string launcher, string dataHome, Func<byte[]> icon, Action<string[]> run,
+    public static void Integrate(string launcher, string dataHome, string configHome, Func<byte[]> icon, Action<string[]> run,
         string bundledExtension, string stableExtension)
     {
-        try { DesktopEntry.Install(launcher, dataHome, icon, run); }
+        try { DesktopEntry.Install(launcher, dataHome, configHome, icon, run); }
         catch (Exception) { }
         try { ExtensionCopy.Ensure(bundledExtension, stableExtension); }
         catch (Exception) { }
