@@ -1,0 +1,100 @@
+name: Release
+
+# Builds the Windows and Linux files of a release on GitHub's runners and attaches them to its
+# draft, instead of uploading about a gigabyte from a home connection. Pushing a tag vX.Y.Z starts
+# it; create the draft release for that tag first (scripts/release.sh, or `gh release create vX.Y.Z
+# --draft`). A system whose update feed (releases.win.json, releases.linux.json) the release already
+# has is left alone, so files uploaded with scripts/release-windows.sh or release-linux.sh stay.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the draft release
+        id: check
+        run: |
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name') \
+            || { echo "::error::Create the draft release $TAG first"; exit 1; }
+          if grep -qx releases.win.json <<< "$assets"; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
+        with:
+          python-version: '3.13'
+      - name: Test
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          python -m unittest discover -s scripts -p "*_test.py"
+          dotnet run --project WindowsLinux/Downbender.Tests -c Release
+      - name: Build the installer, the portable ZIP and the update packages
+        if: steps.check.outputs.skip != 'true'
+        run: python scripts/bundle-desktop.py --previous-from-github
+      - name: Attach them to the release
+        if: steps.check.outputs.skip != 'true'
+        # Packages before the feed that names them.
+        run: |
+          for file in .build/windows/dist/*.nupkg .build/windows/dist/Downbender-win-Setup.exe \
+            .build/windows/dist/Downbender-win-Portable.zip .build/windows/dist/ffmpeg-*.tar.xz \
+            .build/windows/dist/releases.win.json; do
+            gh release upload "$TAG" "$file" --clobber
+          done
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the draft release
+        id: check
+        run: |
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name') \
+            || { echo "::error::Create the draft release $TAG first"; exit 1; }
+          if grep -qx releases.linux.json <<< "$assets"; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
+        with:
+          python-version: '3.13'
+      - name: Install the AppImage and display tools
+        if: steps.check.outputs.skip != 'true'
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools libfuse2t64 xvfb
+      - name: Test
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          python -m unittest discover -s scripts -p "*_test.py"
+          dotnet run --project WindowsLinux/Downbender.Tests -c Release
+      - name: Build the AppImage and the update packages
+        if: steps.check.outputs.skip != 'true'
+        run: python scripts/bundle-desktop.py --os linux --previous-from-github
+      - name: Start the AppImage that will be published
+        if: steps.check.outputs.skip != 'true'
+        run: timeout 60 xvfb-run -a .build/linux/dist/Downbender-linux-x64.AppImage --smoke-test
+      - name: Attach them to the release
+        if: steps.check.outputs.skip != 'true'
+        # Packages before the feed that names them.
+        run: |
+          for file in .build/linux/dist/*.nupkg .build/linux/dist/Downbender-linux-x64.AppImage \
+            .build/linux/dist/ffmpeg-*.tar.gz .build/linux/dist/releases.linux.json; do
+            gh release upload "$TAG" "$file" --clobber
+          done
