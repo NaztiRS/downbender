@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Downbender"
         x:Class="Downbender.SettingsWindow" Title="Downbender Settings" Width="540" Height="680"
         MinWidth="460" MinHeight="420" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <Window.Styles>
@@ -124,6 +125,15 @@
               <ComboBox Grid.Column="1" x:Name="Quality" MinWidth="200" AutomationProperties.Name="Default quality"/>
             </Grid>
             <TextBlock Classes="note" x:Name="QualityDetail"/>
+          </StackPanel>
+          <Border Classes="rule"/>
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="title" Text="{l:Tr Language}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" x:Name="Language" MinWidth="200" AutomationProperties.Name="{l:Tr Language}"/>
+            </Grid>
+            <TextBlock Classes="note" x:Name="LanguageNote" IsVisible="False"
+                       Text="{l:Tr 'Downbender uses the new language from its next start.'}"/>
           </StackPanel>
           <Border Classes="rule"/>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">

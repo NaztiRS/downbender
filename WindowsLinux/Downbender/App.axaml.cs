@@ -30,6 +30,9 @@ public partial class App : Application
         // which belongs to the browser, so the host is the one thing checked before it.
         if (args is [BrowserBridge.Origin, ..])
         {
+            // The helper's answers show in the extension: in the language Downbender uses.
+            try { Tr.Use(Preferences.Load(Preferences.DefaultPath).Language); }
+            catch (Exception) { }
             BrowserBridge.RunHostAsync(Console.OpenStandardInput(), Console.OpenStandardOutput()).GetAwaiter().GetResult();
             return 0;
         }
@@ -128,6 +131,8 @@ public partial class App : Application
                 : null;
             var app = Instance!;
             app.Preferences = Preferences.Load(Preferences.DefaultPath);
+            // English or Spanish for this run, before any window is built.
+            Tr.Use(app.Preferences.Language);
             window = new MainWindow(session, path, notice, new AppUpdater(), engine, app.Preferences) { Live = true };
         }
         catch (Exception error)

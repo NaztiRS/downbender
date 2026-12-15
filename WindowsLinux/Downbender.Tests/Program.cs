@@ -43,6 +43,8 @@ internal static partial class Tests
 
     public static async Task Main(string[] args)
     {
+        // The checks read English texts whatever the machine's language.
+        Tr.Use(Tr.EnglishCode);
         var ui = HeadlessUnitTestSession.StartNew(typeof(Tests));
         try
         {
@@ -64,8 +66,10 @@ internal static partial class Tests
                 await TestExtensionStatus();
                 await TestRenders(args.FirstOrDefault());
                 await TestLinuxInterface();
+                await TestLanguageSetting();
                 return true;
             }, CancellationToken.None).ContinueWith(run => run, TaskScheduler.Default).Unwrap();
+            TestLocalization();
             TestParsing();
             await TestBrowser(args.ElementAtOrDefault(1));
             await TestBridge();

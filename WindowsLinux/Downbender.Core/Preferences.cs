@@ -41,6 +41,7 @@ public sealed class Preferences : INotifyPropertyChanged
     private string? lastCustomNameTemplate;
     private string? cookiesBrowser;
     private string engineChannel = StableChannel;
+    private string language = Tr.SystemCode;
     private bool autoUpdate;
     private bool notifications = true;
     private bool sounds = true;
@@ -120,6 +121,16 @@ public sealed class Preferences : INotifyPropertyChanged
     {
         get => cookiesBrowser;
         set => Set(ref cookiesBrowser, Cookies.Find(value)?.Id);
+    }
+
+    /// <summary>
+    /// "system" (default: Spanish on a Spanish system, English otherwise), "en" or "es". Downbender
+    /// uses it from its next start (Tr.Use).
+    /// </summary>
+    public string Language
+    {
+        get => language;
+        set => Set(ref language, value is Tr.EnglishCode or Tr.SpanishCode ? value : Tr.SystemCode);
     }
 
     /// <summary>"stable" (default, the bundled engine) or "nightly" (latest fixes).</summary>
@@ -338,6 +349,7 @@ public sealed class Preferences : INotifyPropertyChanged
         if (Text(nameof(NameTemplate)) is { } template) nameTemplate = NameTemplates.Normalize(template) ?? NameTemplates.DefaultValue;
         CookiesBrowser = Text(nameof(CookiesBrowser));
         if (Text(nameof(EngineChannel)) is { } channel) EngineChannel = channel;
+        if (Text(nameof(Language)) is { } chosen) Language = chosen;
         AutoUpdate = Flag(nameof(AutoUpdate), AutoUpdate);
         Notifications = Flag(nameof(Notifications), Notifications);
         Sounds = Flag(nameof(Sounds), Sounds);
@@ -379,6 +391,7 @@ public sealed class Preferences : INotifyPropertyChanged
             if (CookiesBrowser is { } browser) writer.WriteString(nameof(CookiesBrowser), browser);
             else writer.WriteNull(nameof(CookiesBrowser));
             writer.WriteString(nameof(EngineChannel), EngineChannel);
+            writer.WriteString(nameof(Language), Language);
             writer.WriteBoolean(nameof(AutoUpdate), AutoUpdate);
             writer.WriteBoolean(nameof(Notifications), Notifications);
             writer.WriteBoolean(nameof(Sounds), Sounds);

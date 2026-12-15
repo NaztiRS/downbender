@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="Downbender.Tests" />
+    <!-- Spanish translations, shared with the macOS app (see Localization.cs). -->
+    <EmbeddedResource Include="../../Localization/es-desktop.json" LogicalName="Downbender.Core.es-desktop.json" />
+    <EmbeddedResource Include="../../Localization/es-macos.json" LogicalName="Downbender.Core.es-macos.json" />
   </ItemGroup>
 </Project>

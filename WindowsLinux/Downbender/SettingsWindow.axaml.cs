@@ -114,6 +114,8 @@ public partial class SettingsWindow : Window
 
         VersionText.Text = "V" + (app?.CurrentVersion ?? MainWindow.AppVersion);
         Quality.ItemsSource = Preferences.QualityChoices.Select(Preferences.QualityLabel).ToList();
+        // Each language in its own name, so it can be found whatever the language shown.
+        Language.ItemsSource = new[] { Tr.T("System"), "English", "Español" };
         NameStyle.ItemsSource = NameTemplates.Presets.Select(p => p.Title).Append("Custom…").ToList();
 
         Parallelism.ValueChanged += (_, _) => Changed(() =>
@@ -127,6 +129,14 @@ public partial class SettingsWindow : Window
         {
             if (Quality.SelectedIndex >= 0) preferences.DefaultQuality = Preferences.QualityChoices[Quality.SelectedIndex];
         });
+        Language.SelectionChanged += (_, _) =>
+        {
+            Changed(() =>
+            {
+                if (Language.SelectedIndex >= 0) preferences.Language = LanguageCodes[Language.SelectedIndex];
+            });
+            ShowLanguageNote();
+        };
         BindToggle(Immediately, v => preferences.DownloadImmediately = v);
         BindToggle(Notifications, v => preferences.Notifications = v);
         BindToggle(Sounds, v => preferences.Sounds = v);
@@ -228,6 +238,8 @@ public partial class SettingsWindow : Window
         try
         {
             Parallelism.Value = Math.Clamp(session.Parallelism, 1, 4);
+            Language.SelectedIndex = Math.Max(0, Array.IndexOf(LanguageCodes, preferences.Language));
+            ShowLanguageNote();
             FolderName.Text = FolderLabel(session.Folder);
             ToolTip.SetTip(FolderName, session.Folder);
             int quality = Preferences.QualityChoices.ToList().IndexOf(preferences.DefaultQuality);
@@ -279,6 +291,12 @@ public partial class SettingsWindow : Window
         return name.Length > 0 ? name : folder;
     }
 
+    private static readonly string[] LanguageCodes = [Tr.SystemCode, Tr.EnglishCode, Tr.SpanishCode];
+
+    // The language in use was chosen at start; another choice applies from the next start.
+    private void ShowLanguageNote() =>
+        LanguageNote.IsVisible = (Tr.Resolve(preferences.Language, Tr.Culture) == Tr.SpanishCode) != Tr.Spanish;
+
     private void Changed(Action change)
     {
         if (loading) return;
@@ -319,6 +337,8 @@ public partial class SettingsWindow : Window
             AutoUpdate.IsChecked = preferences.AutoUpdate;
             int quality = Preferences.QualityChoices.ToList().IndexOf(preferences.DefaultQuality);
             if (quality >= 0) Quality.SelectedIndex = quality;
+            Language.SelectedIndex = Math.Max(0, Array.IndexOf(LanguageCodes, preferences.Language));
+            ShowLanguageNote();
             int cookies = cookieChoices.IndexOf(preferences.CookiesBrowser);
             if (cookies >= 0) CookiesBrowser.SelectedIndex = cookies;
             // Chosen elsewhere (the tray) for a browser the list leaves out: list it, as on opening.
