@@ -4,14 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080808">
-  <title>Downbender — the last download master</title>
-  <meta name="description" content="Free, open-source native macOS download manager for video, audio and direct files. Maximum source quality, playlists, subtitles and one controllable queue.">
-  <meta property="og:title" content="Downbender — the last download master">
-  <meta property="og:description" content="Save video at maximum source quality, extract MP3, M4A or Opus, download direct files and manage everything in one native Mac queue.">
+  <title>Downbender — the last download master for macOS &amp; Windows</title>
+  <meta name="description" content="Free, open-source download manager for macOS and Windows: video at maximum source quality, MP3/M4A/Opus audio, direct files, playlists and one queue.">
+  <meta property="og:title" content="Downbender — the last download master for macOS &amp; Windows">
+  <meta property="og:description" content="Save video at maximum source quality, extract MP3, M4A or Opus, download direct files and manage everything in one queue. For macOS and Windows.">
   <meta property="og:image" content="https://naztirs.github.io/downbender/assets/app-dark-clean.png">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" href="assets/AppIcon-command.png?v=dark-graphite">
   <link rel="preload" as="image" href="assets/app-dark-clean.png?v=dark-graphite" type="image/png" fetchpriority="high">
+  <script>
+    /* Runs before the first paint, so nothing jumps: picks the download to offer first.
+       CSS swaps the hero buttons and opens the install tab from these attributes; site.js
+       wires the links. ?platform=windows|macos previews the other system. On any other
+       system (Linux, iPhone, iPad, Android…) data-platform stays unset, so both downloads
+       show, as they do without JS; without JS both install guides show too. */
+    (function () {
+      var root = document.documentElement;
+      var platform = new URLSearchParams(location.search).get("platform");
+      if (platform !== "windows" && platform !== "macos") {
+        var uad = navigator.userAgentData;
+        var name = uad && uad.platform ? uad.platform : "";
+        var ua = navigator.userAgent;
+        platform = "";
+        if (name ? /^win/i.test(name) : /Windows NT/i.test(ua)) platform = "windows";
+        // iPadOS Safari reports "Macintosh" too; only an iPad has a touch screen.
+        else if (name ? /^mac/i.test(name) : /Macintosh/i.test(ua) && !(navigator.maxTouchPoints > 1)) platform = "macos";
+      }
+      if (platform) root.dataset.platform = platform;
+      root.dataset.install = location.hash === "#windows" || location.hash === "#macos" ? location.hash.slice(1) : platform || "macos";
+    })();
+  </script>
   <script defer src="site.js"></script>
   <script defer src="fog-controller.js"></script>
   <style>
@@ -110,6 +132,21 @@
       width: 28px;
       height: 1px;
       background: var(--accent);
+    }
+
+    /* A feature that only the macOS app has (for now). */
+    .os-tag {
+      display: inline-block;
+      margin-left: 3px;
+      padding: 2px 5px 1px;
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      color: #a9a9a9;
+      font: 600 9px/1.3 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      vertical-align: 1px;
+      white-space: nowrap;
     }
 
     /* Navigation */
@@ -284,6 +321,7 @@
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
       margin-top: 34px;
@@ -315,6 +353,35 @@
     }
     .button.secondary { color: var(--text); background: var(--surface); }
     .button.secondary:hover { border-color: #686868; background: var(--raised); }
+
+    /* One download per system: without JS both stay visible. */
+    html[data-platform="windows"] .actions .dl-macos,
+    html[data-platform="macos"] .actions .dl-windows { display: none; }
+
+    .also-for {
+      display: none;
+      margin: 14px 0 0;
+      color: #7a7a7a;
+      font: 500 10.5px/1.5 var(--mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .also-for a {
+      color: #c4c4c4;
+      text-decoration: underline;
+      text-decoration-color: #555;
+      text-underline-offset: 3px;
+    }
+
+    .also-for a:hover {
+      color: var(--accent);
+      text-decoration-color: currentColor;
+    }
+
+    html[data-platform] .also-for { display: block; }
+    html[data-platform="macos"] .also-macos,
+    html[data-platform="windows"] .also-windows { display: none; }
 
     .hero-specs {
       display: flex;
@@ -702,7 +769,72 @@
       font-weight: 670;
     }
 
-    .install-copy > p {
+    /* macOS | Windows. The open tab follows html[data-install] (set before the first
+       paint, then by site.js). Without JS the tabs hide and both guides show. */
+    .platform-tabs {
+      display: inline-flex;
+      gap: 3px;
+      margin-top: 30px;
+      padding: 3px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+
+    .platform-tab {
+      min-width: 118px;
+      min-height: 40px;
+      padding: 0 18px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: #8d8d8d;
+      background: transparent;
+      cursor: pointer;
+      font: 650 11px/1 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      transition: color .18s ease, background .18s ease, border-color .18s ease;
+    }
+
+    .platform-tab:hover { color: var(--text); }
+
+    html[data-install="macos"] #tab-macos,
+    html[data-install="windows"] #tab-windows {
+      color: var(--accent);
+      border-color: var(--border-strong);
+      background: var(--raised);
+    }
+
+    html:not([data-install]) .platform-tabs { display: none; }
+    html[data-install="macos"] #windows,
+    html[data-install="windows"] #macos { display: none; }
+
+    .platform-panel { scroll-margin-top: 150px; }
+
+    /* A panel takes focus from the keyboard (Tab after the tabs) and also when a
+       #macos / #windows link opens it, so it gets a quiet frame, not the accent ring. */
+    .platform-panel:focus-visible {
+      outline: 1px solid var(--border-strong);
+      outline-offset: 12px;
+      border-radius: 6px;
+    }
+
+    .panel-title {
+      margin: 40px 0 0;
+      color: var(--text);
+      font: 650 12px/1.2 var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .panel-title span {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    html[data-install] .panel-title { display: none; }
+
+    .panel-lead {
       margin: 22px 0 0;
       color: var(--muted);
       font-size: 15px;
@@ -738,6 +870,34 @@
     .install-step strong {
       color: var(--text);
       font-weight: 600;
+    }
+
+    /* A quieter second line under a step's text, in the text column. */
+    .install-step .step-note {
+      grid-column: 2;
+      margin: -6px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .install-step a {
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-color: #555;
+      text-underline-offset: 3px;
+    }
+
+    .install-step a:hover {
+      color: var(--accent);
+      text-decoration-color: currentColor;
+    }
+
+    .install-step code,
+    .terminal-note code {
+      color: #d2d2d2;
+      font: 500 .9em var(--mono);
     }
 
     .terminal-stack {
@@ -781,6 +941,18 @@
       text-transform: uppercase;
     }
 
+    .terminal-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+
+    .terminal-note strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
     .command-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -814,6 +986,37 @@
 
     .copy-button:hover { color: var(--text); border-color: #686868; }
     .copy-button.is-copied { color: var(--success); border-color: var(--success); }
+
+    .preview-note {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0 0;
+      color: #8c8c8c;
+      font: 500 10.5px/1.5 var(--mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .preview-note::before {
+      content: "";
+      flex: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+
+    .preview-note a {
+      text-decoration: underline;
+      text-decoration-color: #555;
+      text-underline-offset: 3px;
+    }
+
+    .preview-note a:hover {
+      color: var(--accent);
+      text-decoration-color: currentColor;
+    }
 
     .install-art {
       position: relative;
@@ -907,6 +1110,12 @@
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
       border: 0;
+    }
+
+    @media (max-width: 1100px) {
+      /* Four links + Download no longer fit beside the centred label. */
+      .site-nav { grid-template-columns: 1fr auto; }
+      .nav-center { display: none; }
     }
 
     @media (max-width: 1080px) {
@@ -1053,6 +1262,9 @@
       .feature-card { padding: 24px; }
       .workflow-step { grid-template-columns: 42px 1fr; padding: 28px 22px; }
 
+      .platform-tabs { display: flex; }
+      .platform-tab { flex: 1; min-width: 0; }
+
       .command-row { grid-template-columns: 1fr; }
       .copy-button { width: 100%; }
 
@@ -1087,8 +1299,9 @@
     <div class="nav-links">
       <a class="section-link" href="#features">Features</a>
       <a class="section-link" href="#install">Install</a>
+      <a class="section-link" href="#windows">Windows</a>
       <a href="https://github.com/NaztiRS/downbender">GitHub</a>
-      <a class="nav-download" href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg">Download ↘</a>
+      <a class="nav-download" data-download="auto" href="#install">Download ↘</a>
     </div>
   </nav>
 
@@ -1099,16 +1312,21 @@
 
     <div class="hero-inner wrap">
       <div class="hero-copy">
-        <div class="eyebrow">Native macOS download manager</div>
+        <div class="eyebrow">Download manager for macOS &amp; Windows</div>
         <h1>Paste.<br>Execute.<br><span class="accent">Done.</span></h1>
         <p class="hero-lead">Bring links from across the web into one native queue: <strong>save video at the maximum quality available, extract MP3, M4A or Opus, or download direct files.</strong></p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg">Get Downbender ↘</a>
+          <a class="button primary dl-macos" href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg">Download for macOS ↘</a>
+          <a class="button primary dl-windows" data-download="windows" href="#windows">Download for Windows ↘</a>
           <a class="button secondary" href="https://github.com/NaztiRS/downbender">View source</a>
         </div>
+        <p class="also-for">
+          <span class="also-windows">Also for <a data-download="windows" href="#windows">Windows 10/11 · x64</a></span>
+          <span class="also-macos">Also for <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg">macOS 26+ · Apple Silicon</a></span>
+        </p>
         <div class="hero-specs" aria-label="Requirements">
-          <span><strong>macOS 26+</strong></span>
-          <span>Apple Silicon</span>
+          <span><strong>macOS 26+</strong> · Apple Silicon</span>
+          <span><strong>Windows 10/11</strong> · x64</span>
           <span>GPLv3</span>
           <span>No Downbender account</span>
         </div>
@@ -1199,7 +1417,7 @@
               </span>
             </div>
             <h3>A queue you control</h3>
-            <p>Run up to <strong>four downloads in parallel</strong>. Reorder waiting work; pause, resume, cancel or retry jobs; and clear finished items from one place.</p>
+            <p>Run up to <strong>four downloads in parallel</strong>. Pause, resume, cancel or retry jobs and clear finished items from one place. Reorder waiting work <span class="os-tag"><span class="sr-only">(only on </span>macOS<span class="sr-only">)</span></span>.</p>
           </article>
 
           <article class="feature-card">
@@ -1221,7 +1439,7 @@
               </span>
             </div>
             <h3>Paste, copy, drag or click</h3>
-            <p>Add one link or a batch, use clipboard detection, drag links into the window, or send the active video from <strong>Chrome, Brave, Edge or Chromium</strong>.</p>
+            <p>Add one link or a batch, drag links into the window, or send the active video from <strong>Chrome, Brave, Edge or Chromium</strong> on macOS and <strong>Chrome or Edge</strong> on Windows. Clipboard detection picks up copied links <span class="os-tag"><span class="sr-only">(only on </span>macOS<span class="sr-only">)</span></span>.</p>
           </article>
 
           <article class="feature-card">
@@ -1232,7 +1450,7 @@
               </span>
             </div>
             <h3>Ready out of the box</h3>
-            <p><strong>yt-dlp, FFmpeg and Deno</strong> ship inside the app. Check and install updates for Downbender and its download engine without separate runtime setup.</p>
+            <p><strong>yt-dlp, FFmpeg and Deno</strong> ship inside the app on macOS and Windows, with no separate runtime setup. Downbender and its download engine stay up to date from the app.</p>
           </article>
         </div>
       </div>
@@ -1258,49 +1476,111 @@
           <span class="number">03</span>
           <div>
             <h3>Run the queue</h3>
-            <p>Set the destination and let parallel jobs run; reorder, pause, resume or cancel anytime.</p>
+            <p>Set the destination and let parallel jobs run; pause, resume or cancel anytime, and reorder waiting jobs <span class="os-tag"><span class="sr-only">(only on </span>macOS<span class="sr-only">)</span></span>.</p>
           </div>
         </article>
       </div>
     </section>
 
-    <section class="section install-section" id="install">
+    <section class="section install-section" id="install" aria-labelledby="install-title">
       <div class="install-grid wrap">
         <div class="install-left">
           <div class="install-copy">
-            <div class="eyebrow">Two moves</div>
-            <h2>Install it like a native tool.</h2>
-            <p>Download the disk image, move the app and get every required runtime already included in the bundle.</p>
+            <div class="eyebrow">A few moves · macOS &amp; Windows</div>
+            <h2 id="install-title">Install it like a native tool.</h2>
+          </div>
+
+          <div class="platform-tabs" role="tablist" aria-label="Choose your system">
+            <button class="platform-tab" type="button" role="tab" id="tab-macos" data-os="macos" aria-controls="macos">macOS</button>
+            <button class="platform-tab" type="button" role="tab" id="tab-windows" data-os="windows" aria-controls="windows">Windows</button>
+          </div>
+
+          <div class="platform-panel" id="macos">
+            <h3 class="panel-title">macOS <span>· 26+ · Apple Silicon</span></h3>
+            <p class="panel-lead">Download the disk image, move the app and get every required runtime already included in the bundle.</p>
 
             <div class="install-step">
               <span class="number">01</span>
-              <p><strong>Download the DMG</strong> and drag Downbender into <strong>Applications</strong>.</p>
+              <p><a id="macos-download" href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg">Download the DMG</a> and drag Downbender into <strong>Applications</strong>.</p>
             </div>
             <div class="install-step">
               <span class="number">02</span>
               <p>On first launch, use <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</p>
             </div>
+
+            <div class="terminal-stack">
+              <div class="terminal-head">
+                <span>Install operations</span>
+                <span style="color:var(--success)">Ready</span>
+              </div>
+              <div class="terminal-block">
+                <div class="terminal-label">Homebrew</div>
+                <div class="command-row">
+                  <code>brew install --cask naztirs/tap/downbender</code>
+                  <button class="copy-button" type="button" data-copy="brew install --cask naztirs/tap/downbender">Copy</button>
+                </div>
+              </div>
+              <div class="terminal-block">
+                <div class="terminal-label">Terminal alternative to “Open Anyway”</div>
+                <div class="command-row">
+                  <code>xattr -dr com.apple.quarantine /Applications/Downbender.app</code>
+                  <button class="copy-button" type="button" data-copy="xattr -dr com.apple.quarantine /Applications/Downbender.app">Copy</button>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="terminal-stack">
-            <div class="terminal-head">
-              <span>Install operations</span>
-              <span style="color:var(--success)">Ready</span>
+          <!-- WINDOWS DOWNLOAD: the installer URL (#windows-download) and the install steps
+               live only in this panel. site.js copies that href to every
+               [data-download="windows"] link (hero button, "Also for Windows", the nav's
+               Download on Windows). The file names come from scripts/bundle-windows.py. -->
+          <div class="platform-panel" id="windows">
+            <h3 class="panel-title">Windows <span>· 10/11 · x64</span></h3>
+            <p class="panel-lead">A one-click installer for your account, with no admin rights. Downbender keeps itself up to date, and the .NET runtime, yt-dlp, FFmpeg and Deno come included.</p>
+
+            <div class="install-step">
+              <span class="number">01</span>
+              <p><a id="windows-download" href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe">Download the installer</a> (<code>Downbender-win-Setup.exe</code>, Windows 10 or 11, x64) and open it.</p>
             </div>
-            <div class="terminal-block">
-              <div class="terminal-label">Homebrew</div>
-              <div class="command-row">
-                <code>brew install --cask naztirs/tap/downbender</code>
-                <button class="copy-button" type="button" data-copy="brew install --cask naztirs/tap/downbender">Copy</button>
+            <div class="install-step">
+              <span class="number">02</span>
+              <p>It isn’t code-signed yet, so you may see a warning or two, only the first time; updates don’t ask again. If your browser says the file <strong>isn’t commonly downloaded</strong>, keep it (in Edge: <strong>··· → Keep → Show more → Keep anyway</strong>). If SmartScreen says <strong>Windows protected your PC</strong>, choose <strong>More info → Run anyway</strong>.</p>
+              <p class="step-note">On Windows 11 with Smart App Control turned on, Windows may block Downbender with no way to run it anyway until the app is code-signed.</p>
+            </div>
+            <div class="install-step">
+              <span class="number">03</span>
+              <p>Downbender installs itself and opens. Find it in the <strong>Start menu</strong>; new versions install themselves when you restart or close it. To remove it, use <strong>Settings → Apps</strong>.</p>
+            </div>
+            <div class="install-step">
+              <span class="number">04</span>
+              <p>Rather not install? <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Portable.zip">Get the portable zip</a>, unpack all of it with <strong>Extract All</strong> and open <strong>Downbender.exe</strong>. It updates itself too.</p>
+            </div>
+
+            <div class="terminal-stack">
+              <div class="terminal-head">
+                <span>Chrome / Edge extension</span>
+                <span>Optional</span>
+              </div>
+              <div class="terminal-block">
+                <p class="terminal-note">In Downbender, click <strong>Browser extension → Connect</strong>; it opens its <code>ChromeExtension</code> folder and copies the folder’s path. Then open your browser’s extensions page, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select that folder. The installed app keeps it inside the hidden AppData folder: if the picker doesn’t show it, paste the copied path into the <strong>Folder</strong> box. Keep Downbender open to receive links; while you are typing in the link box, new links are added below your text. After an update, click <strong>Reload</strong> on <strong>Downbender Companion</strong> in the extensions page.</p>
+              </div>
+              <div class="terminal-block">
+                <div class="terminal-label">Chrome</div>
+                <div class="command-row">
+                  <code>chrome://extensions</code>
+                  <button class="copy-button" type="button" data-copy="chrome://extensions">Copy</button>
+                </div>
+              </div>
+              <div class="terminal-block">
+                <div class="terminal-label">Edge</div>
+                <div class="command-row">
+                  <code>edge://extensions</code>
+                  <button class="copy-button" type="button" data-copy="edge://extensions">Copy</button>
+                </div>
               </div>
             </div>
-            <div class="terminal-block">
-              <div class="terminal-label">Terminal alternative to “Open Anyway”</div>
-              <div class="command-row">
-                <code>xattr -dr com.apple.quarantine /Applications/Downbender.app</code>
-                <button class="copy-button" type="button" data-copy="xattr -dr com.apple.quarantine /Applications/Downbender.app">Copy</button>
-              </div>
-            </div>
+
+            <p class="preview-note"><a href="https://github.com/NaztiRS/downbender#windows">On Windows, some macOS features are not available yet ↗</a></p>
           </div>
         </div>
 
@@ -1319,7 +1599,7 @@
         <img src="assets/AppIcon-command.png?v=dark-graphite" alt="" width="27" height="27">
         <span>Down<em>bender</em></span>
       </a>
-      <p class="footer-note">Free software under <a href="https://github.com/NaztiRS/downbender/blob/main/LICENSE">GPLv3</a>. Powered by yt-dlp, FFmpeg and Deno. Download responsibly.</p>
+      <p class="footer-note">Free software for macOS and Windows under <a href="https://github.com/NaztiRS/downbender/blob/main/LICENSE">GPLv3</a>. Powered by yt-dlp, FFmpeg and Deno. Download responsibly.</p>
       <div class="footer-links">
         <a href="https://github.com/NaztiRS/downbender">GitHub</a>
         <a href="https://github.com/NaztiRS/downbender/releases">Releases</a>
