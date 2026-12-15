@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Downbender.Core;
 
 namespace Downbender;
 
@@ -34,7 +35,7 @@ internal sealed class LinuxExtensionHost : IExtensionHost
     public void OpenExtensionsPage(ExtensionBrowser browser)
     {
         var info = BrowserBridge.Info(browser);
-        string program = Locate(info) ?? throw new FileNotFoundException($"{info.Name} is not installed.");
+        string program = Locate(info) ?? throw new FileNotFoundException(Tr.T("{0} is not installed.", info.Name));
         LinuxDesktop.Start([program, info.ExtensionsPage]);
     }
 

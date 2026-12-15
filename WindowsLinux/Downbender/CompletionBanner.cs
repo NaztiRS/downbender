@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Downbender.Core;
 
 namespace Downbender;
 
@@ -52,9 +53,9 @@ internal sealed class CompletionBanner : Border
         BorderBrush = new SolidColorBrush(Color.Parse("#292929"));
         BorderThickness = new Thickness(1);
         BoxShadow = BoxShadows.Parse("0 5 12 0 #47000000");
-        AutomationProperties.SetName(dismiss, "Dismiss notification");
+        AutomationProperties.SetName(dismiss, Tr.T("Dismiss notification"));
         AutomationProperties.SetLiveSetting(heading, AutomationLiveSetting.Polite);
-        ToolTip.SetTip(dismiss, "Dismiss");
+        ToolTip.SetTip(dismiss, Tr.T("Dismiss"));
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { heading, title } };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 10 };
         row.Children.Add(symbol);

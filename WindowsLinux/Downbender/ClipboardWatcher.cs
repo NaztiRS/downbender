@@ -62,5 +62,5 @@ internal sealed class ClipboardWatcher
     }
 
     /// <summary>"File link detected" for links that look like a file, as macOS ConfirmPrompt.</summary>
-    public static string Title(Uri url) => Links.LooksLikeFile(url) ? "File link detected" : "Video link detected";
+    public static string Title(Uri url) => Links.LooksLikeFile(url) ? Tr.T("File link detected") : Tr.T("Video link detected");
 }

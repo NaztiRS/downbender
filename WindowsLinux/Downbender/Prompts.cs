@@ -14,7 +14,7 @@ internal static class Prompts
     {
         var result = await owner.StorageProvider.OpenFolderPickerAsync(new()
         {
-            Title = "Choose a download folder", AllowMultiple = false
+            Title = Tr.T("Choose a download folder"), AllowMultiple = false
         });
         return result.FirstOrDefault()?.TryGetLocalPath();
     }
@@ -36,7 +36,7 @@ internal static class Prompts
         });
         var dialog = new Window
         {
-            Title = "Downbender", CanResize = false, ShowInTaskbar = false, Width = 500,
+            Title = "Downbender", CanResize = false, ShowInTaskbar = false, Width = 500, // i18n: keep
             MaxHeight = 650, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new ScrollViewer { Content = body }
         };
@@ -125,7 +125,7 @@ internal static class Prompts
         var dialog = Dialog(probe.Title, out var body);
         var title = body.Children[0];
         if (file == null)
-            body.Children.Insert(0, Caption(probe.Playlist ? "DOWNLOAD PLAYLIST" : "CHOOSE OUTPUT", Accent));
+            body.Children.Insert(0, Caption(probe.Playlist ? Tr.T("DOWNLOAD PLAYLIST") : Tr.T("CHOOSE OUTPUT"), Accent));
         var selected = new List<(Entry Entry, CheckBox Box)>();
         TextBlock? summary = null;
         if (probe.Playlist)
@@ -145,16 +145,16 @@ internal static class Prompts
                     line.Children.Add(time);
                 }
                 var box = new CheckBox { IsChecked = true, Content = line, MaxWidth = 440, HorizontalAlignment = HorizontalAlignment.Stretch };
-                AutomationProperties.SetName(box, $"Video {i + 1} of {probe.Entries.Count}, {entry.Title}");
+                AutomationProperties.SetName(box, Tr.T("Video {0} of {1}, {2}", i + 1, probe.Entries.Count, entry.Title));
                 selected.Add((entry, box));
                 entries.Children.Add(box);
             }
             var select = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 8 };
-            var videos = Caption("VIDEOS");
+            var videos = Caption(Tr.T("VIDEOS"));
             videos.VerticalAlignment = VerticalAlignment.Center;
             select.Children.Add(videos);
-            var all = Button("Select all", () => selected.ForEach(x => x.Box.IsChecked = true));
-            var none = Button("Select none", () => selected.ForEach(x => x.Box.IsChecked = false));
+            var all = Button(Tr.T("Select all"), () => selected.ForEach(x => x.Box.IsChecked = true));
+            var none = Button(Tr.T("Select none"), () => selected.ForEach(x => x.Box.IsChecked = false));
             Grid.SetColumn(all, 1);
             Grid.SetColumn(none, 2);
             select.Children.Add(all);
@@ -174,7 +174,7 @@ internal static class Prompts
         else
         {
             string details = probe.Entries[0].Url.Host;
-            if (file != null) details += file.Size is long size ? $"  ·  {FileInfoPreview.Bytes(size)}" : "  ·  Unknown size";
+            if (file != null) details += "  ·  " + (file.Size is long size ? FileInfoPreview.Bytes(size) : Tr.T("Unknown size"));
             body.Children.Add(Label(details));
         }
 
@@ -182,14 +182,14 @@ internal static class Prompts
             ? new Choice(f, FormatLabels.Choice(f), FormatLabels.ChoiceName(f))
             : new Choice(f, FormatLabels.Option(f, probe.ApproximateSize(f)), FormatLabels.OptionName(f, probe.ApproximateSize(f)))).ToList();
         var format = new ComboBox { ItemsSource = choices, HorizontalAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetName(format, probe.Playlist ? "Output for all items" : "Download output");
+        AutomationProperties.SetName(format, probe.Playlist ? Tr.T("Output for all items") : Tr.T("Download output"));
         // macOS: the current output, else the default quality's closest match, else the best video up to 1080p (MP4).
         var preselect = current ?? (preferences ?? new Preferences()).PreselectedFormat(probe);
         format.SelectedItem = choices.FirstOrDefault(c => preselect != null && c.Format == preselect with { Subtitles = false })
             ?? choices.FirstOrDefault();
         var detail = Note();
         var output = Note();
-        var subtitles = new CheckBox { Content = "Add subtitles", IsChecked = current?.Subtitles == true };
+        var subtitles = new CheckBox { Content = Tr.T("Add subtitles"), IsChecked = current?.Subtitles == true };
         var subtitleDetail = Note();
         subtitleDetail.Margin = new Thickness(28, -12, 0, 0);
         Format Selected() => ((Choice)format.SelectedItem!).Format;
@@ -204,19 +204,19 @@ internal static class Prompts
                 detail.Text = FormatLabels.PlaylistDetail(chosen);
                 var picked = selected.Where(x => x.Box.IsChecked == true).Select(x => x.Entry.Duration).ToList();
                 long? bytes = PlaylistEstimate.TotalBytes(chosen, picked, probe.Entries.Select(e => e.Duration).ToList());
-                output.Text = $"{FormatLabels.Container(chosen)} output  ·  " + (picked.Count == 0 ? "select at least one video"
-                    : bytes is long total ? "estimated total ~" + FileInfoPreview.Bytes(total) : "size estimate unavailable");
-                subtitleDetail.Text = audio ? "Not available for audio-only downloads" : "Embedded when a video has creator subtitles";
+                output.Text = Tr.T("{0} output", FormatLabels.Container(chosen)) + "  ·  " + (picked.Count == 0 ? Tr.T("select at least one video")
+                    : bytes is long total ? Tr.T("estimated total ~{0}", FileInfoPreview.Bytes(total)) : Tr.T("size estimate unavailable"));
+                subtitleDetail.Text = audio ? Tr.T("Not available for audio-only downloads") : Tr.T("Embedded when a video has creator subtitles");
             }
             else
             {
-                detail.Text = "Up to 1080p is saved as MP4. Higher resolutions are saved as MKV.";
+                detail.Text = Tr.T("Up to 1080p is saved as MP4. Higher resolutions are saved as MKV.");
                 detail.IsVisible = !audio;
-                subtitleDetail.Text = !probe.Subtitles ? "No subtitles available"
-                    : audio ? "Not available for audio-only downloads"
+                subtitleDetail.Text = !probe.Subtitles ? Tr.T("No subtitles available")
+                    : audio ? Tr.T("Not available for audio-only downloads")
                     : probe.SubtitleLanguages is { Count: > 0 } languages
                         ? string.Join(", ", languages.Take(6)) + (languages.Count > 6 ? ", …" : "")
-                        : "Creator subtitles are available";
+                        : Tr.T("Creator subtitles are available");
             }
             subtitles.IsEnabled = SubtitlesAvailable();
             AutomationProperties.SetHelpText(subtitles, subtitleDetail.Text);
@@ -231,8 +231,8 @@ internal static class Prompts
             body.Children.Add(subtitleDetail);
         }
         var destination = Label(folder);
-        AutomationProperties.SetName(destination, "Save to " + folder);
-        var choose = new Button { Content = "Change folder…" };
+        AutomationProperties.SetName(destination, Tr.T("Save to {0}", folder));
+        var choose = new Button { Content = Tr.T("Change folder…") };
         choose.Click += async (_, _) =>
         {
             try
@@ -240,19 +240,19 @@ internal static class Prompts
                 if (await ChooseFolder(dialog) is string path)
                 {
                     destination.Text = folder = path;
-                    AutomationProperties.SetName(destination, "Save to " + folder);
+                    AutomationProperties.SetName(destination, Tr.T("Save to {0}", folder));
                 }
             }
-            catch (Exception error) { await Ask(dialog, "Cannot select folder", error.Message, "Close"); }
+            catch (Exception error) { await Ask(dialog, Tr.T("Cannot select folder"), error.Message, Tr.T("Close")); }
         };
         body.Children.Add(destination);
         body.Children.Add(choose);
 
         var actions = Row();
         actions.HorizontalAlignment = HorizontalAlignment.Right;
-        var cancel = Button("Cancel", () => dialog.Close());
+        var cancel = Button(Tr.T("Cancel"), () => dialog.Close());
         actions.Children.Add(cancel);
-        var download = Button("Download", () =>
+        var download = Button(Tr.T("Download"), () =>
         {
             var output = Selected();
             if (output.Kind == Output.Video && subtitles.IsChecked == true && SubtitlesAvailable()) output = output with { Subtitles = true };
@@ -265,11 +265,12 @@ internal static class Prompts
         void CountSelected()
         {
             int count = selected.Count(x => x.Box.IsChecked == true), total = selected.Count;
-            string videos = total == 1 ? "video" : "videos";
-            summary!.Text = count == total ? $"{total} {videos} selected" : $"{count} of {total} {videos} selected";
+            summary!.Text = count == total
+                ? (total == 1 ? Tr.T("{0} video selected", total) : Tr.T("{0} videos selected", total))
+                : (total == 1 ? Tr.T("{0} of {1} video selected", count, total) : Tr.T("{0} of {1} videos selected", count, total));
             download.Content = FormatLabels.IsAudio(Selected())
-                ? $"Extract {count} audio {(count == 1 ? "file" : "files")}"
-                : $"Download {count} {(count == 1 ? "video" : "videos")}";
+                ? (count == 1 ? Tr.T("Extract {0} audio file", count) : Tr.T("Extract {0} audio files", count))
+                : (count == 1 ? Tr.T("Download {0} video", count) : Tr.T("Download {0} videos", count));
             download.IsEnabled = count > 0;
             Describe();
         }
@@ -310,11 +311,11 @@ internal static class Prompts
         if (hint != null)
         {
             var suggestion = Notice("M9 21H15V20H9ZM12 2A7 7 0 0 0 9 15.3V18H15V15.3A7 7 0 0 0 12 2Z", hint.Detail, Brushes.Gold);
-            AutomationProperties.SetName(suggestion, "Suggestion: " + hint.Detail);
+            AutomationProperties.SetName(suggestion, Tr.T("Suggestion: {0}", hint.Detail));
             body.Children.Add(suggestion);
         }
         var privacy = Notice("M12 1L3 5V11C3 16.5 6.8 21.7 12 23C17.2 21.7 21 16.5 21 11V5Z", DiagnosticReport.PrivacyNotice, null);
-        AutomationProperties.SetName(privacy, "Privacy: " + DiagnosticReport.PrivacyNotice);
+        AutomationProperties.SetName(privacy, Tr.T("Privacy: {0}", DiagnosticReport.PrivacyNotice));
         body.Children.Add(privacy);
         // A read-only text box: selectable with the mouse and the keyboard, and read by screen readers.
         var text = new TextBox
@@ -324,7 +325,7 @@ internal static class Prompts
                 ? font : FontFamily.Default
         };
         ScrollViewer.SetVerticalScrollBarVisibility(text, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(text, "Diagnostics report");
+        AutomationProperties.SetName(text, Tr.T("Diagnostics report"));
         body.Children.Add(text);
 
         var fixes = Row();
@@ -333,39 +334,39 @@ internal static class Prompts
         {
             var fix = Button(label, () => dialog.Close(id));
             if (id == ErrorHints.OpenSettingsCookies)
-                AutomationProperties.SetHelpText(fix, "Choose a browser under Browser cookies, then try the download again");
+                AutomationProperties.SetHelpText(fix, Tr.T("Choose a browser under Browser cookies, then try the download again"));
             fixes.Children.Add(fix);
         }
         if (recovery is { ActionLabel: { } recoveryLabel, ActionId: { } recoveryId })
         {
             var engine = Button(recoveryLabel, () => dialog.Close(recoveryId));
-            AutomationProperties.SetHelpText(engine, "Retries this item with a different yt-dlp engine");
+            AutomationProperties.SetHelpText(engine, Tr.T("Retries this item with a different yt-dlp engine"));
             fixes.Children.Add(engine);
         }
         if (fixes.Children.Count > 0) body.Children.Add(fixes);
 
         var actions = new DockPanel();
-        var close = Button("Close", () => dialog.Close());
+        var close = Button(Tr.T("Close"), () => dialog.Close());
         DockPanel.SetDock(close, Dock.Right);
         actions.Children.Add(close);
         var left = Row();
-        var copy = new Button { Content = "Copy diagnostics" };
-        AutomationProperties.SetName(copy, "Copy diagnostics");
-        AutomationProperties.SetHelpText(copy, "Copies a privacy-safe diagnostics report to the clipboard");
+        var copy = new Button { Content = Tr.T("Copy diagnostics") };
+        AutomationProperties.SetName(copy, Tr.T("Copy diagnostics"));
+        AutomationProperties.SetHelpText(copy, Tr.T("Copies a privacy-safe diagnostics report to the clipboard"));
         copy.Click += async (_, _) =>
         {
             try
             {
                 if (dialog.Clipboard is { } clipboard) await clipboard.SetTextAsync(report);
-                copy.Content = "Diagnostics copied";
+                copy.Content = Tr.T("Diagnostics copied");
             }
-            catch (Exception error) { copy.Content = "Couldn't copy"; ToolTip.SetTip(copy, error.Message); }
+            catch (Exception error) { copy.Content = Tr.T("Couldn't copy"); ToolTip.SetTip(copy, error.Message); }
         };
         left.Children.Add(copy);
         if (canRetryWithDiagnostics)
         {
-            var retry = Button("Retry with diagnostics", () => dialog.Close(RetryWithDiagnostics));
-            AutomationProperties.SetHelpText(retry, "Retries this item with detailed logging. Nothing is sent automatically.");
+            var retry = Button(Tr.T("Retry with diagnostics"), () => dialog.Close(RetryWithDiagnostics));
+            AutomationProperties.SetHelpText(retry, Tr.T("Retries this item with detailed logging. Nothing is sent automatically."));
             left.Children.Add(retry);
         }
         actions.Children.Add(left);

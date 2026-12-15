@@ -8,6 +8,7 @@ using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Downbender.Core;
 
 namespace Downbender;
 
@@ -58,7 +59,7 @@ internal sealed class WindowsExtensionHost : IExtensionHost
     public void OpenExtensionsPage(ExtensionBrowser browser)
     {
         var info = BrowserBridge.Info(browser);
-        string program = BrowserBridge.Locate(browser) ?? throw new FileNotFoundException($"{info.Name} is not installed.");
+        string program = BrowserBridge.Locate(browser) ?? throw new FileNotFoundException(Tr.T("{0} is not installed.", info.Name));
         Process.Start(new ProcessStartInfo(program) { ArgumentList = { info.ExtensionsPage } })?.Dispose();
     }
 
@@ -81,11 +82,12 @@ internal sealed class BrowserExtensionDialog : Window
     /// <summary>A registration of its own, the browser whose one it uses otherwise, and what the extension said.</summary>
     private sealed record BrowserState(bool Own, ExtensionBrowser? Through, ExtensionStatus Status, DateTimeOffset? Unidentified);
 
+    // English, as the tests read them; shown through Tr.T, and es-desktop.json has their Spanish.
     public const string NotSetUpText = "Not set up";
     public const string WaitingText = "Registered — waiting for the extension";
     public const string ConnectedText = "Connected";
-    public const string SnapText = "Chromium installed as a Snap can't talk to Downbender. Install Google Chrome, Brave, "
-        + "Microsoft Edge or Chromium from its own package to use the extension.";
+    public static string SnapText =>
+        Tr.T("Chromium installed as a Snap can't talk to Downbender. Install Google Chrome, Brave, Microsoft Edge or Chromium from its own package to use the extension.");
 
     private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#ABABB2"));
     private readonly IExtensionHost? host;
@@ -97,7 +99,7 @@ internal sealed class BrowserExtensionDialog : Window
     // connected. It also knows the folder's path was just copied.
     private readonly Dictionary<ExtensionBrowser, ExtensionStatus> installing = [];
     private readonly Dictionary<ExtensionBrowser, BrowserState> states = [];
-    private readonly Button close = new() { Content = "Close", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Button close = new() { Content = Tr.T("Close"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
     private List<ExtensionBrowser> browsers = [];
     private ExtensionBrowser? selected;
     private Phase phase = Phase.Checking;
@@ -125,28 +127,28 @@ internal sealed class BrowserExtensionDialog : Window
         this.linux = linux;
         this.startListening = startListening;
         this.stopListening = stopListening;
-        Title = "Downbender";
+        Title = "Downbender"; // i18n: keep
         CanResize = false;
         ShowInTaskbar = false;
         Width = 500;
         MaxHeight = 650;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        AutomationProperties.SetName(this, "Browser extension");
+        AutomationProperties.SetName(this, Tr.T("Browser extension"));
         close.Click += (_, _) => Close();
         var body = new StackPanel
         {
             Margin = new Thickness(24), Spacing = 15,
             Children =
             {
-                new TextBlock { Text = "Browser extension", FontSize = 21, FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = Tr.T("Browser extension"), FontSize = 21, FontWeight = FontWeight.SemiBold },
                 new StackPanel
                 {
                     Spacing = 2,
                     Children =
                     {
-                        new TextBlock { Text = "Downbender browser extension" },
-                        Caption("Send videos from Google Chrome, Brave, Microsoft Edge, or Chromium")
+                        new TextBlock { Text = Tr.T("Downbender browser extension") },
+                        Caption(Tr.T("Send videos from Google Chrome, Brave, Microsoft Edge, or Chromium"))
                     }
                 },
                 new Border { Height = 1, Background = new SolidColorBrush(Color.Parse("#303135")) },
@@ -189,7 +191,7 @@ internal sealed class BrowserExtensionDialog : Window
     {
         if (host == null)
         {
-            Fail("The browser extension needs Windows.", () => CheckAsync(false));
+            Fail(Tr.T("The browser extension needs Windows."), () => CheckAsync(false));
             return;
         }
         if (!quiet)
@@ -206,7 +208,7 @@ internal sealed class BrowserExtensionDialog : Window
             });
             if (!hasExtension)
             {
-                Fail($"Downbender's ChromeExtension folder is missing: {host.ExtensionFolder}. Reinstall Downbender to restore it.",
+                Fail(Tr.T("Downbender's ChromeExtension folder is missing: {0}. Reinstall Downbender to restore it.", host.ExtensionFolder),
                     () => CheckAsync(false));
                 return;
             }
@@ -366,7 +368,7 @@ internal sealed class BrowserExtensionDialog : Window
                     Orientation = Orientation.Horizontal, Spacing = 12,
                     Children =
                     {
-                        new TextBlock { Text = "Checking extension", VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = Tr.T("Checking extension"), VerticalAlignment = VerticalAlignment.Center },
                         new ProgressBar { IsIndeterminate = true, Width = 120, VerticalAlignment = VerticalAlignment.Center }
                     }
                 });
@@ -374,13 +376,13 @@ internal sealed class BrowserExtensionDialog : Window
             case Phase.Unavailable:
                 status.Children.Add(new TextBlock
                 {
-                    Text = "Extension unavailable", FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#F7C568"))
+                    Text = Tr.T("Extension unavailable"), FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#F7C568"))
                 });
                 status.Children.Add(new SelectableTextBlock { Text = error, FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
-                if (retry is { } again) status.Children.Add(ActionButton("Try again", again, "primary"));
+                if (retry is { } again) status.Children.Add(ActionButton(Tr.T("Try again"), again, "primary"));
                 break;
             case Phase.NoBrowsers:
-                status.Children.Add(Caption("Install Google Chrome, Brave, Microsoft Edge, or Chromium first"));
+                status.Children.Add(Caption(Tr.T("Install Google Chrome, Brave, Microsoft Edge, or Chromium first")));
                 if (host?.SnapOnly == true) status.Children.Add(Paragraph(SnapText));
                 break;
             case Phase.Ready when selected is { } browser:
@@ -398,7 +400,7 @@ internal sealed class BrowserExtensionDialog : Window
             SelectedIndex = browsers.IndexOf(browser), HorizontalAlignment = HorizontalAlignment.Stretch,
             IsEnabled = !busy
         };
-        AutomationProperties.SetName(picker, "Browser");
+        AutomationProperties.SetName(picker, Tr.T("Browser"));
         picker.SelectionChanged += (_, _) =>
         {
             if (picker.SelectedIndex < 0 || browsers[picker.SelectedIndex] == selected) return;
@@ -406,7 +408,7 @@ internal sealed class BrowserExtensionDialog : Window
             Render();
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
-        row.Children.Add(new TextBlock { Text = "Browser", VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = Tr.T("Browser"), VerticalAlignment = VerticalAlignment.Center });
         Grid.SetColumn(picker, 1);
         row.Children.Add(picker);
         status.Children.Add(row);
@@ -416,49 +418,44 @@ internal sealed class BrowserExtensionDialog : Window
         var shown = Shown(browser, state);
         // Its own key is gone, but it still reads another browser's: say so instead of "not set up".
         string? shared = !state.Own && state.Through is { } via
-            ? via == ExtensionBrowser.Chromium ? "Brave and Chromium" : BrowserBridge.Info(via).Name
+            ? via == ExtensionBrowser.Chromium ? Tr.T("Brave and Chromium") : BrowserBridge.Info(via).Name
             : null;
         if (shown == ExtensionStatus.NotSetUp)
         {
-            status.Children.Add(Heading(NotSetUpText, "#ABABB2"));
-            status.Children.Add(Paragraph($"Downbender registers itself for {info.Name}, opens its extensions page and shows the "
-                + "ChromeExtension folder to load. Keep Downbender running to receive links."));
-            buttons.Children.Add(ActionButton("Install extension", () => InstallAsync(browser), "primary"));
+            status.Children.Add(Heading(Tr.T(NotSetUpText), "#ABABB2"));
+            status.Children.Add(Paragraph(Tr.T("Downbender registers itself for {0}, opens its extensions page and shows the ChromeExtension folder to load. Keep Downbender running to receive links.", info.Name)));
+            buttons.Children.Add(ActionButton(Tr.T("Install extension"), () => InstallAsync(browser), "primary"));
         }
         else
         {
             if (shown == ExtensionStatus.Connected)
             {
-                status.Children.Add(Heading(ConnectedText, "#77D897"));
+                status.Children.Add(Heading(Tr.T(ConnectedText), "#77D897"));
                 status.Children.Add(Paragraph(shared != null
-                    ? $"{info.Name} uses the connection of {shared}, so Downbender Companion in {info.Name} sends links to Downbender "
-                      + $"while it is open. Disconnecting {shared} disconnects {info.Name} too."
-                    : $"Downbender Companion in {info.Name} sends links to Downbender while it is open. "
-                      + "To uninstall, remove it in the browser and disconnect it here."));
+                    ? Tr.T("{0} uses the connection of {1}, so Downbender Companion in {0} sends links to Downbender while it is open. Disconnecting {1} disconnects {0} too.", info.Name, shared)
+                    : Tr.T("Downbender Companion in {0} sends links to Downbender while it is open. To uninstall, remove it in the browser and disconnect it here.", info.Name)));
             }
             else
             {
                 // Registered, but Downbender Companion has not reached Downbender from this browser yet.
-                status.Children.Add(Heading(WaitingText, "#F7C568"));
+                status.Children.Add(Heading(Tr.T(WaitingText), "#F7C568"));
                 if (shared != null)
-                    status.Children.Add(Paragraph($"{info.Name} uses the connection of {shared}. Disconnecting {shared} disconnects {info.Name} too."));
-                string copied = installing.ContainsKey(browser) ? "Its path is copied" : "Show folder copies its path";
+                    status.Children.Add(Paragraph(Tr.T("{0} uses the connection of {1}. Disconnecting {1} disconnects {0} too.", info.Name, shared)));
+                string copied = installing.ContainsKey(browser) ? Tr.T("Its path is copied") : Tr.T("Show folder copies its path");
                 // Windows hides AppData; on Linux the folder is in ~/.local, which the folder picker hides.
-                status.Children.Add(Paragraph($"In {info.Name}, turn on Developer mode, choose Load unpacked and select the "
-                    + $"ChromeExtension folder. {copied}: "
-                    + (linux ? "in the folder picker, press Ctrl+L and paste it." : "if the folder is hidden, paste it into the Folder box.")));
-                status.Children.Add(Caption($"Already loaded? Click its reload button on the extensions page or restart {info.Name}. "
-                    + "This says Connected once Downbender Companion reaches Downbender."));
+                string paste = linux ? Tr.T("in the folder picker, press Ctrl+L and paste it.") : Tr.T("if the folder is hidden, paste it into the Folder box.");
+                status.Children.Add(Paragraph(Tr.T("In {0}, turn on Developer mode, choose Load unpacked and select the ChromeExtension folder. {1}: {2}",
+                    info.Name, copied, paste)));
+                status.Children.Add(Caption(Tr.T("Already loaded? Click its reload button on the extensions page or restart {0}. This says Connected once Downbender Companion reaches Downbender.", info.Name)));
                 if (state.Unidentified != null)
-                    status.Children.Add(Caption("Downbender Companion did reach Downbender from a browser Downbender could not identify. "
-                        + $"If that was {info.Name}, it already works."));
+                    status.Children.Add(Caption(Tr.T("Downbender Companion did reach Downbender from a browser Downbender could not identify. If that was {0}, it already works.", info.Name)));
             }
-            buttons.Children.Add(ActionButton("Show folder", ShowFolderAsync));
-            buttons.Children.Add(ActionButton("Open extensions page", () => OpenPageAsync(browser)));
-            if (state.Own) buttons.Children.Add(ActionButton("Disconnect", () => DisconnectAsync(browser), "danger"));
+            buttons.Children.Add(ActionButton(Tr.T("Show folder"), ShowFolderAsync));
+            buttons.Children.Add(ActionButton(Tr.T("Open extensions page"), () => OpenPageAsync(browser)));
+            if (state.Own) buttons.Children.Add(ActionButton(Tr.T("Disconnect"), () => DisconnectAsync(browser), "danger"));
         }
         status.Children.Add(buttons);
         if (!linux && browser is ExtensionBrowser.Brave or ExtensionBrowser.Chromium)
-            status.Children.Add(Caption("Brave and Chromium share one connection on Windows."));
+            status.Children.Add(Caption(Tr.T("Brave and Chromium share one connection on Windows.")));
     }
 }

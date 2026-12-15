@@ -31,11 +31,11 @@ internal sealed record QueueSummary(int Running, int Queued, int Paused, int Com
         get
         {
             var parts = new List<string>();
-            if (Running > 0) parts.Add($"{Running} downloading");
-            if (Queued > 0) parts.Add($"{Queued} queued");
-            if (Paused > 0) parts.Add($"{Paused} paused");
-            if (parts.Count == 0 && Failed > 0) parts.Add($"{Failed} failed");
-            return parts.Count == 0 ? "Idle" : string.Join(" · ", parts);
+            if (Running > 0) parts.Add(Tr.T("{0} downloading", Running));
+            if (Queued > 0) parts.Add(Tr.T("{0} queued", Queued));
+            if (Paused > 0) parts.Add(Tr.T("{0} paused", Paused));
+            if (parts.Count == 0 && Failed > 0) parts.Add(Tr.T("{0} failed", Failed));
+            return parts.Count == 0 ? Tr.T("Idle") : string.Join(" · ", parts);
         }
     }
 
@@ -44,7 +44,7 @@ internal sealed record QueueSummary(int Running, int Queued, int Paused, int Com
     {
         get
         {
-            string text = Text == "Idle" ? "Downbender" : "Downbender — " + Text + (Percent is int p ? $" · {p}%" : "");
+            string text = Text == Tr.T("Idle") ? "Downbender" : "Downbender — " + Text + (Percent is int p ? $" · {p}%" : "");
             // Windows cuts notification-area tooltips at 127 characters.
             return text.Length <= 127 ? text : text[..126] + "…";
         }
@@ -53,14 +53,14 @@ internal sealed record QueueSummary(int Running, int Queued, int Paused, int Com
     /// <summary>The status line of one download in the tray, worded as the macOS menu bar.</summary>
     public static string Status(Download job) => job.State switch
     {
-        TransferState.Queued => "Queued",
-        TransferState.Active when job.Processing => "Finalizing…",
-        TransferState.Active when job.Indeterminate => "Downloading…",
-        TransferState.Active => $"{(int)Math.Round(job.Percent)}% downloaded",
-        TransferState.Paused => $"Paused at {(int)Math.Round(job.Percent)}%",
-        TransferState.Complete => "Done",
-        TransferState.Failed => "Failed",
-        _ => "Cancelled"
+        TransferState.Queued => Tr.T("Queued"),
+        TransferState.Active when job.Processing => Tr.T("Finalizing…"),
+        TransferState.Active when job.Indeterminate => Tr.T("Downloading…"),
+        TransferState.Active => Tr.T("{0}% downloaded", (int)Math.Round(job.Percent)),
+        TransferState.Paused => Tr.T("Paused at {0}%", (int)Math.Round(job.Percent)),
+        TransferState.Complete => Tr.T("Done"),
+        TransferState.Failed => Tr.T("Failed"),
+        _ => Tr.T("Cancelled")
     };
 }
 
@@ -103,42 +103,42 @@ internal static class TrayMenu
         };
         if (notice != null)
             entries.Add(new($"{notice.Heading}: {Short(notice.Title)}", Children:
-                [new(notice.ActionTitle, TrayCommand.NoticeAction), new("Dismiss", TrayCommand.DismissNotices)]));
+                [new(notice.ActionTitle, TrayCommand.NoticeAction), new(Tr.T("Dismiss"), TrayCommand.DismissNotices)]));
         entries.Add(TrayEntry.Line);
         if (jobs.Count == 0)
         {
-            entries.Add(new("No downloads", Enabled: false));
-            entries.Add(new("Paste or drop a link in Downbender to begin.", Enabled: false));
+            entries.Add(new(Tr.T("No downloads"), Enabled: false));
+            entries.Add(new(Tr.T("Paste or drop a link in Downbender to begin."), Enabled: false));
         }
         foreach (var job in jobs.Take(MaximumItems))
         {
             string header = $"{Short(job.Title)}  —  {QueueSummary.Status(job)}";
             entries.Add(job.IsComplete
-                ? new(header, Job: job.Id, Children: [new("Show in folder", TrayCommand.Reveal, Job: job.Id)])
+                ? new(header, Job: job.Id, Children: [new(Tr.T("Show in folder"), TrayCommand.Reveal, Job: job.Id)])
                 : new(header, TrayCommand.OpenApp));
         }
-        if (jobs.Count > MaximumItems) entries.Add(new($"{jobs.Count - MaximumItems} more in Downbender…", TrayCommand.OpenApp));
+        if (jobs.Count > MaximumItems) entries.Add(new(Tr.T("{0} more in Downbender…", jobs.Count - MaximumItems), TrayCommand.OpenApp));
         entries.Add(TrayEntry.Line);
-        entries.Add(new("Open Downbender", TrayCommand.OpenApp));
-        entries.Add(new("Downloads", TrayCommand.Downloads));
+        entries.Add(new(Tr.T("Open Downbender"), TrayCommand.OpenApp));
+        entries.Add(new(Tr.T("Downloads"), TrayCommand.Downloads));
         // As on macOS: all three while something can still be stopped, else only the clean-up.
         bool clearable = jobs.Any(j => j.Settled && !j.Stopping);
         if (jobs.Any(j => j.CanCancel))
         {
             entries.Add(TrayEntry.Line);
-            entries.Add(new("Pause all", TrayCommand.PauseAll, jobs.Any(j => j.CanPause)));
-            entries.Add(new("Resume all", TrayCommand.ResumeAll, jobs.Any(j => j.IsPaused && !j.Stopping)));
-            entries.Add(new("Clear finished", TrayCommand.ClearFinished, clearable));
+            entries.Add(new(Tr.T("Pause all"), TrayCommand.PauseAll, jobs.Any(j => j.CanPause)));
+            entries.Add(new(Tr.T("Resume all"), TrayCommand.ResumeAll, jobs.Any(j => j.IsPaused && !j.Stopping)));
+            entries.Add(new(Tr.T("Clear finished"), TrayCommand.ClearFinished, clearable));
         }
         else if (clearable)
         {
             entries.Add(TrayEntry.Line);
-            entries.Add(new("Clear finished", TrayCommand.ClearFinished));
+            entries.Add(new(Tr.T("Clear finished"), TrayCommand.ClearFinished));
         }
         entries.Add(TrayEntry.Line);
         // Closing the window only hides it here, so the tray is where an update gets its restart.
-        if (updateReady) entries.Add(new("Restart to update", TrayCommand.Restart, canRestart));
-        entries.Add(new("Quit", TrayCommand.Quit));
+        if (updateReady) entries.Add(new(Tr.T("Restart to update"), TrayCommand.Restart, canRestart));
+        entries.Add(new(Tr.T("Quit"), TrayCommand.Quit));
         return entries;
     }
 
@@ -170,7 +170,7 @@ internal sealed class TrayController : IDisposable
 
     public TrayController(Application application, bool visible)
     {
-        icon = new TrayIcon { Menu = menu, ToolTipText = "Downbender", IsVisible = visible };
+        icon = new TrayIcon { Menu = menu, ToolTipText = "Downbender", IsVisible = visible }; // i18n: keep
         icon.Clicked += (_, _) => Invoked?.Invoke(new("", TrayCommand.OpenApp));
         TrayIcon.SetIcons(application, [icon]);
         SetState(TrayState.Idle);

@@ -41,43 +41,45 @@ public static class ErrorHints
         if (lower.Contains("not a bot") || lower.Contains("sign in to confirm") || lower.Contains("cookies-from-browser")
             || lower.Contains("--cookies") || lower.Contains("use --cookies") || lower.Contains("login required")
             || lower.Contains("this video is private") || lower.Contains("age-restricted") || lower.Contains("confirm your age"))
-            return new("Sign-in required",
-                "YouTube wants you to sign in. Pick your browser under “Browser cookies”, then try again.",
-                "Open Settings…", OpenSettingsCookies);
+            return new(Tr.T("Sign-in required"),
+                Tr.T("YouTube wants you to sign in. Pick your browser under “Browser cookies”, then try again."),
+                Tr.T("Open Settings…"), OpenSettingsCookies);
 
         // A DNS/name-resolution failure: a network or VPN hiccup, not the video itself. Downloads
         // retry this silently; the message only surfaces when every retry still failed.
         if (IsNameResolution(lower))
-            return new("Network problem",
-                "Couldn't reach the server — a network or DNS hiccup. Check your connection (and VPN, if any), then try again.",
-                "Retry", Retry);
+            return new(Tr.T("Network problem"),
+                Tr.T("Couldn't reach the server — a network or DNS hiccup. Check your connection (and VPN, if any), then try again."),
+                Tr.T("Retry"), Retry);
 
         if (lower.Contains("no space left") || lower.Contains("disk full") || lower.Contains("not enough space")
             || lower.Contains("there is not enough space on the disk") || lower.Contains("errno 28"))
-            return new("The disk is full",
-                "There isn't enough free space in the download folder. Free some space or choose another folder, then try again.",
-                "Choose folder…", ChooseFolder);
+            return new(Tr.T("The disk is full"),
+                Tr.T("There isn't enough free space in the download folder. Free some space or choose another folder, then try again."),
+                Tr.T("Choose folder…"), ChooseFolder);
 
+        // Downbender's own messages are matched in the language they were shown in too (Tr.T).
         if (lower.Contains("path is too long") || lower.Contains("file name too long") || lower.Contains("filename too long")
-            || lower.Contains("winerror 206"))
-            return new("The folder's path is too long",
+            || lower.Contains("winerror 206")
+            || lower.Contains(Tr.T("The download folder's path is too long. Choose a folder with a shorter path.").ToLowerInvariant()))
+            return new(Tr.T("The folder's path is too long"),
                 linux
-                    ? "The file's name or folder path is too long for this drive. Choose a folder with a shorter path, or a shorter name format in Settings."
-                    : "Windows can't create a file this deep. Choose a folder with a shorter path, or a shorter name format in Settings.",
-                "Choose folder…", ChooseFolder);
+                    ? Tr.T("The file's name or folder path is too long for this drive. Choose a folder with a shorter path, or a shorter name format in Settings.")
+                    : Tr.T("Windows can't create a file this deep. Choose a folder with a shorter path, or a shorter name format in Settings."),
+                Tr.T("Choose folder…"), ChooseFolder);
 
         if (lower.Contains("permission denied") || lower.Contains("access is denied") || lower.Contains("winerror 5]")
             || lower.Contains("unauthorizedaccess") || lower.Contains("read-only file system"))
-            return new("Downbender can't write to this folder",
+            return new(Tr.T("Downbender can't write to this folder"),
                 linux
-                    ? "The system refused access to the download folder (the folder's permissions or a read-only drive can do this). Choose another folder, then try again."
-                    : "Windows refused access to the download folder (Controlled folder access or the folder's permissions can do this). Choose another folder, then try again.",
-                "Choose folder…", ChooseFolder);
+                    ? Tr.T("The system refused access to the download folder (the folder's permissions or a read-only drive can do this). Choose another folder, then try again.")
+                    : Tr.T("Windows refused access to the download folder (Controlled folder access or the folder's permissions can do this). Choose another folder, then try again."),
+                Tr.T("Choose folder…"), ChooseFolder);
 
         if (lower.Contains("http error 429") || lower.Contains("too many requests"))
-            return new("The site is limiting downloads",
-                "The site is receiving too many requests from this network. Wait a few minutes, then try again.",
-                "Retry", Retry);
+            return new(Tr.T("The site is limiting downloads"),
+                Tr.T("The site is receiving too many requests from this network. Wait a few minutes, then try again."),
+                Tr.T("Retry"), Retry);
 
         return null;
     }
@@ -91,10 +93,10 @@ public static class ErrorHints
     {
         if (string.IsNullOrWhiteSpace(errorText)) return null;
         if (engineChannel == Preferences.NightlyChannel)
-            return new("Retry with stable", "Retries this item with the bundled stable yt-dlp.", "Retry with stable", RetryStable);
+            return new(Tr.T("Retry with stable"), Tr.T("Retries this item with the bundled stable yt-dlp."), Tr.T("Retry with stable"), RetryStable);
         return ShouldOfferLatestFixes(errorText)
-            ? new("Try latest fixes", "Retries this item with the latest official yt-dlp nightly, which may fix recent site changes.",
-                "Try latest fixes", TryLatestFixes)
+            ? new(Tr.T("Try latest fixes"), Tr.T("Retries this item with the latest official yt-dlp nightly, which may fix recent site changes."),
+                Tr.T("Try latest fixes"), TryLatestFixes)
             : null;
     }
 
@@ -111,7 +113,8 @@ public static class ErrorHints
         [
             "this looks like a web page", "no space left", "disk full", "permission denied", "access is denied",
             "operation not permitted", "file name too long", "path is too long", "ffmpeg not found",
-            "ffprobe not found", "no format selected", "could not start yt-dlp", "cancel"
+            "ffprobe not found", "no format selected", "could not start yt-dlp", "cancel",
+            Tr.T("Could not start yt-dlp.").ToLowerInvariant()
         ];
         return !unrelated.Any(lower.Contains);
     }
@@ -162,5 +165,6 @@ public static class ErrorHints
         || lower.Contains("incompleteread") || lower.Contains("timed out") || lower.Contains("read timed out")
         || lower.Contains("winerror 10054") || lower.Contains("winerror 10053") || lower.Contains("winerror 10060")
         || lower.Contains("an existing connection was forcibly closed") || lower.Contains("network is unreachable")
-        || lower.Contains("did not respond within");
+        || lower.Contains("did not respond within")
+        || lower.Contains(Tr.T("The site did not respond within 90 seconds.").ToLowerInvariant());
 }

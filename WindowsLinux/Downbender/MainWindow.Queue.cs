@@ -72,16 +72,16 @@ public partial class MainWindow
     {
         foreach (var (toggle, count, chip, chipText, name, shortName) in new[]
                  {
-                     (ActiveFilter, ActiveCount, ActiveChip, ActiveChipText, "Active", "ACTIVE"),
-                     (PausedFilter, PausedCount, PausedChip, PausedChipText, "Paused", "PAUSED"),
-                     (CompleteFilter, CompleteCount, CompleteChip, CompleteChipText, "Complete", "DONE"),
-                     (FailedFilter, FailedCount, FailedChip, FailedChipText, "Failed", "FAILED")
+                     (ActiveFilter, ActiveCount, ActiveChip, ActiveChipText, Tr.T("Active"), Tr.T("ACTIVE")),
+                     (PausedFilter, PausedCount, PausedChip, PausedChipText, Tr.T("Paused"), Tr.T("PAUSED")),
+                     (CompleteFilter, CompleteCount, CompleteChip, CompleteChipText, Tr.T("Complete"), Tr.T("DONE")),
+                     (FailedFilter, FailedCount, FailedChip, FailedChipText, Tr.T("Failed"), Tr.T("FAILED"))
                  })
         {
             var filter = (QueueFilter)toggle.Tag!;
             int value = session.Jobs.Count(job => filter.Matches(job));
             count.Text = value.ToString("00");
-            chipText.Text = $"{shortName} {value:00}";
+            chipText.Text = shortName + " " + value.ToString("00");
             AutomationProperties.SetName(toggle, $"{name}: {value}");
             AutomationProperties.SetName(chip, $"{name}: {value}");
             bool on = filters.Contains(filter);
@@ -132,7 +132,7 @@ public partial class MainWindow
         e.Handled = true;
         if (filters.Count > 0)
         {
-            ShowNotice("Reset the filters to change the order of the queue.");
+            ShowNotice(Tr.T("Reset the filters to change the order of the queue."));
             return;
         }
         if (queue.Step(job, e.Key == Key.Up ? -1 : 1)) FocusJob(job);
@@ -158,7 +158,7 @@ public partial class MainWindow
         var links = Links.Extract(text);
         if (links.Count == 0)
         {
-            ShowNotice("The clipboard doesn't contain a link.");
+            ShowNotice(Tr.T("The clipboard doesn't contain a link."));
             return;
         }
         if (CanReview && OwnedWindows.All(w => w is SettingsWindow))
@@ -369,36 +369,36 @@ public partial class MainWindow
         switch (job.State)
         {
             case TransferState.Queued or TransferState.Active:
-                if (job.CanPause) Add("Pause", () => queue.Stop([job]));
-                Add("Cancel", () => queue.Stop([job], cancel: true), job.CanCancel);
-                if (job.State == TransferState.Queued && chooseQuality) Add("Choose quality…", () => ChooseQuality(job));
+                if (job.CanPause) Add(Tr.T("Pause"), () => queue.Stop([job]));
+                Add(Tr.T("Cancel"), () => queue.Stop([job], cancel: true), job.CanCancel);
+                if (job.State == TransferState.Queued && chooseQuality) Add(Tr.T("Choose quality…"), () => ChooseQuality(job));
                 break;
             case TransferState.Paused:
-                Add("Resume", () => queue.Resume([job]));
-                Add("Cancel", () => queue.Stop([job], cancel: true));
-                if (chooseQuality) Add("Choose quality…", () => ChooseQuality(job));
+                Add(Tr.T("Resume"), () => queue.Resume([job]));
+                Add(Tr.T("Cancel"), () => queue.Stop([job], cancel: true));
+                if (chooseQuality) Add(Tr.T("Choose quality…"), () => ChooseQuality(job));
                 break;
             case TransferState.Complete:
-                Add("Show in folder", () => Reveal(job));
-                Add("Remove from list", () => RemoveFromMenu(job));
-                Add("Delete file…", () => _ = DeleteFileAsync(job));
+                Add(Tr.T("Show in folder"), () => Reveal(job));
+                Add(Tr.T("Remove from list"), () => RemoveFromMenu(job));
+                Add(Tr.T("Delete file…"), () => _ = DeleteFileAsync(job));
                 break;
             case TransferState.Failed:
-                Add(job.NeedsAnalysis ? "Retry analysis" : "Retry", () => RetryJob(job));
+                Add(job.NeedsAnalysis ? Tr.T("Retry analysis") : Tr.T("Retry"), () => RetryJob(job));
                 if (!switchingEngine && Failure.EngineRecovery(job) is { ActionLabel: { } recovery, ActionId: { } id })
                     Add(recovery, () => _ = PerformAsync(job, id));
                 Separator();
-                Add("Copy diagnostics", () => _ = CopyDiagnosticsAsync(job));
-                if (Failure.CanRetryWithDiagnostics(job)) Add("Retry with diagnostics", () => queue.Retry([job], diagnose: true));
+                Add(Tr.T("Copy diagnostics"), () => _ = CopyDiagnosticsAsync(job));
+                if (Failure.CanRetryWithDiagnostics(job)) Add(Tr.T("Retry with diagnostics"), () => queue.Retry([job], diagnose: true));
                 Separator();
-                if (job.NeedsAnalysis) Add("Try direct file", () => RetryAnalysis([job], asFile: true));
-                else if (chooseQuality) Add("Choose quality…", () => ChooseQuality(job));
-                Add("Remove from list", () => RemoveFromMenu(job));
+                if (job.NeedsAnalysis) Add(Tr.T("Try direct file"), () => RetryAnalysis([job], asFile: true));
+                else if (chooseQuality) Add(Tr.T("Choose quality…"), () => ChooseQuality(job));
+                Add(Tr.T("Remove from list"), () => RemoveFromMenu(job));
                 break;
             case TransferState.Cancelled:
-                Add("Retry", () => queue.Retry([job]));
-                if (chooseQuality) Add("Choose quality…", () => ChooseQuality(job));
-                Add("Remove from list", () => RemoveFromMenu(job));
+                Add(Tr.T("Retry"), () => queue.Retry([job]));
+                if (chooseQuality) Add(Tr.T("Choose quality…"), () => ChooseQuality(job));
+                Add(Tr.T("Remove from list"), () => RemoveFromMenu(job));
                 break;
         }
         return items;
@@ -437,7 +437,7 @@ public partial class MainWindow
             var hint = ErrorHints.For(job.Error) ?? ErrorHints.For(job.Diagnostics);
             var recovery = switchingEngine ? null : Failure.EngineRecovery(job);
             string report = DiagnosticReport.Build(job, AppVersion);
-            string? action = await Modal(() => Prompts.Diagnostics(this, job.NeedsAnalysis ? "Analysis error" : "Download error",
+            string? action = await Modal(() => Prompts.Diagnostics(this, job.NeedsAnalysis ? Tr.T("Analysis error") : Tr.T("Download error"),
                 report, hint, recovery, Failure.CanRetryWithDiagnostics(job)));
             if (session.Jobs.Contains(job)) await PerformAsync(job, action);
         }
@@ -463,9 +463,9 @@ public partial class MainWindow
         try
         {
             if (Clipboard is { } clipboard) await clipboard.SetTextAsync(DiagnosticReport.Build(job, AppVersion));
-            ShowNotice("Diagnostics copied to the clipboard. Full URLs, local paths, and cookie details are removed.");
+            ShowNotice(Tr.T("Diagnostics copied to the clipboard. Full URLs, local paths, and cookie details are removed."));
         }
-        catch (Exception error) { ShowNotice("Couldn't copy the diagnostics. " + error.Message); }
+        catch (Exception error) { ShowNotice(Tr.T("Couldn't copy the diagnostics.") + " " + error.Message); }
     }
 
     /// <summary>
@@ -485,17 +485,19 @@ public partial class MainWindow
 
     private async Task FileMissingAsync(Download job)
     {
-        if (await Modal(() => Prompts.Ask(this, "File not found",
-                $"“{job.Title}” is no longer on disk. It may have been moved or deleted.", 0, "OK", "Remove from list"))
-            == "Remove from list")
+        string remove = Tr.T("Remove from list");
+        if (await Modal(() => Prompts.Ask(this, Tr.T("File not found"),
+                Tr.T("“{0}” is no longer on disk. It may have been moved or deleted.", job.Title), 0, Tr.T("OK"), remove))
+            == remove)
             RemoveFromMenu(job);
     }
 
     private async Task DeleteFileAsync(Download job)
     {
         // As in "Cancel all", Enter keeps the file.
-        if (await Modal(() => Prompts.Ask(this, $"Delete “{job.Title}” permanently?",
-                "The file will be removed from disk, bypassing the Recycle Bin.", 0, "Cancel", "Delete file")) != "Delete file")
+        string delete = Tr.T("Delete file");
+        if (await Modal(() => Prompts.Ask(this, Tr.T("Delete “{0}” permanently?", job.Title),
+                Tr.T("The file will be removed from disk, bypassing the Recycle Bin."), 0, Tr.T("Cancel"), delete)) != delete)
             return;
         try
         {
@@ -504,7 +506,7 @@ public partial class MainWindow
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            await Modal(() => Prompts.Ask(this, "Couldn't delete", error.Message, "Close"));
+            await Modal(() => Prompts.Ask(this, Tr.T("Couldn't delete"), error.Message, Tr.T("Close")));
         }
     }
 
@@ -543,7 +545,7 @@ public partial class MainWindow
     {
         if (!CanReview)
         {
-            ShowNotice("Downbender is reviewing another link. Try again when it finishes.");
+            ShowNotice(Tr.T("Downbender is reviewing another link. Try again when it finishes."));
             return;
         }
         Download? first = null;
@@ -553,7 +555,7 @@ public partial class MainWindow
             {
                 token.ThrowIfCancellationRequested();
                 if (!card.NeedsAnalysis || !session.Jobs.Contains(card)) continue;
-                ShowNotice($"Checking {card.Url.Host}…");
+                ShowNotice(Tr.T("Checking {0}…", card.Url.Host));
                 var jobs = await ReviewAsync(card.Url, token, card, channel, asFile);
                 token.ThrowIfCancellationRequested();
                 if (jobs is not { Count: > 0 } || !session.Jobs.Contains(card)) continue;
@@ -572,18 +574,18 @@ public partial class MainWindow
     {
         if (!CanReview)
         {
-            ShowNotice("Downbender is reviewing another link. Try again when it finishes.");
+            ShowNotice(Tr.T("Downbender is reviewing another link. Try again when it finishes."));
             return;
         }
         intake = ReviewingAsync(async token =>
         {
-            ShowNotice($"Checking {job.Url.Host}…");
+            ShowNotice(Tr.T("Checking {0}…", job.Url.Host));
             var probe = await media.InspectAsync(job.Url, false, token);
             token.ThrowIfCancellationRequested();
             var chosen = await Modal(() => Prompts.Review(this, probe, job.Folder, preferences: preferences, current: job.Format));
             if (chosen is [var pick, ..] && session.Jobs.Contains(job)
                 && !queue.Reconfigure(job, pick.Format, pick.Folder != job.Folder ? pick.Folder : null))
-                ShowNotice("The download changed while you were choosing. Try again once it is paused or finished.");
+                ShowNotice(Tr.T("The download changed while you were choosing. Try again once it is paused or finished."));
         }, () => FocusJob(job));
     }
 
@@ -614,20 +616,22 @@ public partial class MainWindow
     {
         if (channel == Preferences.NightlyChannel)
         {
-            if (engineUpdates is not { } engine) return "Latest fixes need the yt-dlp updater, which this copy of Downbender doesn't have.";
+            if (engineUpdates is not { } engine) return Tr.T("Latest fixes need the yt-dlp updater, which this copy of Downbender doesn't have.");
+            string installing = Tr.T("Installing latest fixes…");
             var progress = new Progress<double?>(fraction =>
             {
                 if (switchingEngine && !closing)
-                    ShowNotice(fraction is double value ? $"Installing latest fixes…  {(int)(value * 100)}%" : "Installing latest fixes…");
+                    ShowNotice(fraction is double value ? Tr.T("Installing latest fixes…  {0}%", (int)(value * 100)) : installing);
             });
-            ShowNotice("Installing latest fixes…");
+            ShowNotice(installing);
             EngineUpdateResult result;
             try { result = await Task.Run(() => engine.InstallNightlyAsync(progress, updates.Token)); }
-            catch (OperationCanceledException) { return "Downbender is closing."; }
-            if (Message.Text?.StartsWith("Installing latest fixes", StringComparison.Ordinal) == true) Notice.IsVisible = false;
+            catch (OperationCanceledException) { return Tr.T("Downbender is closing."); }
+            // The plain notice or one with its progress ("Installing latest fixes…  40%").
+            if (Message.Text?.StartsWith(installing, StringComparison.Ordinal) == true) Notice.IsVisible = false;
             // Offline with a nightly already installed: retry with that one.
             if (result.Status == EngineUpdateStatus.Failed && !engine.NightlyInstalled)
-                return result.Error ?? "The latest fixes could not be installed.";
+                return result.Error ?? Tr.T("The latest fixes could not be installed.");
         }
         if (preferences.EngineChannel != channel)
         {
@@ -635,7 +639,7 @@ public partial class MainWindow
             try { preferences.Save(); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                ShowNotice("Couldn't save the engine choice. " + error.Message);
+                ShowNotice(Tr.T("Couldn't save the engine choice.") + " " + error.Message);
             }
         }
         return null;
@@ -656,7 +660,7 @@ public partial class MainWindow
         }
         if (error != null)
         {
-            await Modal(() => Prompts.Ask(this, "Couldn't change download engine", error, "OK"));
+            await Modal(() => Prompts.Ask(this, Tr.T("Couldn't change download engine"), error, Tr.T("OK")));
             return;
         }
         if (!session.Jobs.Contains(job) || !job.IsFailed) return;
@@ -692,7 +696,7 @@ public partial class MainWindow
         }
         if (error != null)
         {
-            await Modal(() => Prompts.Ask(this, "Couldn’t retry failed downloads", error, "OK"));
+            await Modal(() => Prompts.Ask(this, Tr.T("Couldn’t retry failed downloads"), error, Tr.T("OK")));
             return;
         }
         var downloads = targets.Where(j => !j.NeedsAnalysis && j.IsFailed && session.Jobs.Contains(j)).ToList();

@@ -240,7 +240,7 @@ internal sealed class Surfaces : IDisposable
         try
         {
             if (clipboard.Check(await board.TryGetTextAsync()) is not { } url || !CanOffer) return;
-            if (await Queue.Ask(ClipboardWatcher.Title(url), url.OriginalString, "Ignore", "Download") != "Download") return;
+            if (await Queue.Ask(ClipboardWatcher.Title(url), url.OriginalString, Tr.T("Ignore"), Tr.T("Download")) != Tr.T("Download")) return;
             // Once the prompt has finished closing: the window reviews links only without dialogs open.
             await Dispatcher.UIThread.InvokeAsync(() => window.AcceptLink(url, LinkSource.Clipboard), DispatcherPriority.Background);
         }

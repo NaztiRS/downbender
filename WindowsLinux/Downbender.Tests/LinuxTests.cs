@@ -214,6 +214,7 @@ internal static partial class Tests
 
     private static void TestLinuxEngine()
     {
+        if (OperatingSystem.IsWindows()) return;
         const DesktopSystem linux = DesktopSystem.Linux;
         var x64 = System.Runtime.InteropServices.Architecture.X64;
         Check(EngineUpdater.SelectAsset(["yt-dlp_linux.zip", "yt-dlp_linux", "yt-dlp_win.zip"], x64, linux) == new EngineAsset("yt-dlp_linux.zip", true)

@@ -24,24 +24,22 @@ public sealed record CookieBrowser(string Id, string Name, CookieSupport Support
     public string? Warning => Support switch
     {
         CookieSupport.Blocked =>
-            $"{Name} on Windows encrypts its cookies so that only {Name} can read them (app-bound encryption), so " +
-            "this usually fails. Sign in with Firefox and choose it here instead.",
+            Tr.T("{0} on Windows encrypts its cookies so that only {0} can read them (app-bound encryption), so this usually fails. Sign in with Firefox and choose it here instead.", Name),
         CookieSupport.Unreliable =>
-            $"Recent versions of {Name} on Windows encrypt their cookies so that only the browser can read them, so " +
-            $"this may fail. Close {Name} completely before downloading; if it still fails, use Firefox.",
+            Tr.T("Recent versions of {0} on Windows encrypt their cookies so that only the browser can read them, so this may fail. Close {0} completely before downloading; if it still fails, use Firefox.", Name),
         CookieSupport.CloseFirst =>
-            $"Close {Name} completely before downloading: Windows keeps its cookie file locked while it runs.",
+            Tr.T("Close {0} completely before downloading: Windows keeps its cookie file locked while it runs.", Name),
         _ => null
     };
 
     /// <summary>The picker label, with a short note for browsers that need care.</summary>
     public string Label => Support switch
     {
-        CookieSupport.Works when Id == "firefox" => $"{Name} · recommended",
+        CookieSupport.Works when Id == "firefox" => Tr.T("{0} · recommended", Name),
         CookieSupport.Works => Name,
-        CookieSupport.Blocked => $"{Name} · usually blocked on Windows",
-        CookieSupport.Unreliable => $"{Name} · may not work on Windows",
-        _ => $"{Name} · close it first"
+        CookieSupport.Blocked => Tr.T("{0} · usually blocked on Windows", Name),
+        CookieSupport.Unreliable => Tr.T("{0} · may not work on Windows", Name),
+        _ => Tr.T("{0} · close it first", Name)
     };
 }
 
@@ -127,30 +125,25 @@ public static class Cookies
         if (lower.Contains("could not copy chrome cookie database") || lower.Contains("issues/7271")
             || lower.Contains("cookie") && (lower.Contains("database is locked") || lower.Contains("permission denied")
                                             || lower.Contains("being used by another process")))
-            return new("Close your browser first",
+            return new(Tr.T("Close your browser first"),
                 linux
-                    ? "The browser was using its cookie file. Close it completely, then try again — or choose Firefox " +
-                      "under “Browser cookies”."
-                    : "Windows keeps the browser's cookie file locked while the browser is open. Close it completely " +
-                      "(check the notification area too), then try again — or choose Firefox under “Browser cookies”.",
-                "Retry", ErrorHints.Retry);
+                    ? Tr.T("The browser was using its cookie file. Close it completely, then try again — or choose Firefox under “Browser cookies”.")
+                    : Tr.T("Windows keeps the browser's cookie file locked while the browser is open. Close it completely (check the notification area too), then try again — or choose Firefox under “Browser cookies”."),
+                Tr.T("Retry"), ErrorHints.Retry);
         if (lower.Contains("failed to decrypt with dpapi") || lower.Contains("issues/10927")
             || lower.Contains("cannot decrypt v10 cookies") || lower.Contains("cannot decrypt v11 cookies")
             || lower.Contains("cannot decrypt v20") || lower.Contains("app-bound") || lower.Contains("app bound")
             || linux && (lower.Contains("keyring") || lower.Contains("secretstorage") || lower.Contains("failed to decrypt")))
-            return new("This browser's cookies can't be read",
+            return new(Tr.T("This browser's cookies can't be read"),
                 linux
-                    ? "Downbender couldn't unlock this browser's cookies. Sign in to your desktop normally so the login " +
-                      "keyring is unlocked, or choose Firefox under “Browser cookies”, then try again."
-                    : "Chrome, Edge and Brave on Windows encrypt their cookies so that only the browser itself can read them. " +
-                      "Sign in with Firefox, choose it under “Browser cookies”, then try again.",
-                "Open Settings…", ErrorHints.OpenSettingsCookies);
+                    ? Tr.T("Downbender couldn't unlock this browser's cookies. Sign in to your desktop normally so the login keyring is unlocked, or choose Firefox under “Browser cookies”, then try again.")
+                    : Tr.T("Chrome, Edge and Brave on Windows encrypt their cookies so that only the browser itself can read them. Sign in with Firefox, choose it under “Browser cookies”, then try again."),
+                Tr.T("Open Settings…"), ErrorHints.OpenSettingsCookies);
         if (lower.Contains("could not find") && lower.Contains("cookies database")
             || lower.Contains("unsupported browser specified for cookies") || lower.Contains("could not find firefox profile"))
-            return new("No cookies found for this browser",
-                "yt-dlp couldn't find this browser's cookies. Open the browser once and sign in, or choose another " +
-                "browser under “Browser cookies”.",
-                "Open Settings…", ErrorHints.OpenSettingsCookies);
+            return new(Tr.T("No cookies found for this browser"),
+                Tr.T("yt-dlp couldn't find this browser's cookies. Open the browser once and sign in, or choose another browser under “Browser cookies”."),
+                Tr.T("Open Settings…"), ErrorHints.OpenSettingsCookies);
         return null;
     }
 }

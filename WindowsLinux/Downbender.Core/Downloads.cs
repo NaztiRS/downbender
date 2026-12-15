@@ -11,8 +11,8 @@ public record Format(Output Kind, int? Height = null, bool Subtitles = false)
 {
     public override string ToString() => Kind switch
     {
-        Output.Video => Height is int h ? $"{h}p" : "Maximum",
-        Output.File => "Direct file",
+        Output.Video => Height is int h ? $"{h}p" : Tr.T("Maximum"),
+        Output.File => Tr.T("Direct file"),
         _ => Kind.ToString()
     };
 }
@@ -122,14 +122,14 @@ public sealed class Download : INotifyPropertyChanged
     /// <summary>The macOS row's state, beside its coloured dot: ACTIVE, PAUSED, DONE, ANALYSIS_ERROR…</summary>
     [JsonIgnore] public string StateLabel => State switch
     {
-        TransferState.Queued => "QUEUED",
-        TransferState.Active when Progress.Processing => "FINALIZING",
-        TransferState.Active => "ACTIVE",
-        TransferState.Paused => "PAUSED",
-        TransferState.Complete => "DONE",
-        TransferState.Failed when NeedsAnalysis => "ANALYSIS_ERROR",
-        TransferState.Failed => "FAILED",
-        _ => "CANCELLED"
+        TransferState.Queued => Tr.T("QUEUED"),
+        TransferState.Active when Progress.Processing => Tr.T("FINALIZING"),
+        TransferState.Active => Tr.T("ACTIVE"),
+        TransferState.Paused => Tr.T("PAUSED"),
+        TransferState.Complete => Tr.T("DONE"),
+        TransferState.Failed when NeedsAnalysis => Tr.T("ANALYSIS_ERROR"),
+        TransferState.Failed => Tr.T("FAILED"),
+        _ => Tr.T("CANCELLED")
     };
     /// <summary>"YOUTUBE.COM / MEDIA / STABLE": the site, yt-dlp or a direct file, and the engine of the last attempt.</summary>
     [JsonIgnore] public string SourceLabel
@@ -137,8 +137,9 @@ public sealed class Download : INotifyPropertyChanged
         get
         {
             string host = Url.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? Url.Host[4..] : Url.Host;
-            var parts = new List<string> { host.ToUpperInvariant(), IsMedia ? "MEDIA" : "DIRECT" };
-            if (IsMedia && Engine is { Length: > 0 } engine) parts.Add(engine.ToUpperInvariant());
+            var parts = new List<string> { host.ToUpperInvariant(), IsMedia ? Tr.T("MEDIA") : Tr.T("DIRECT") };
+            if (IsMedia && Engine is { Length: > 0 } engine)
+                parts.Add(engine == Preferences.StableChannel ? Tr.T("STABLE") : engine.ToUpperInvariant());
             return string.Join(" / ", parts);
         }
     }
@@ -147,23 +148,23 @@ public sealed class Download : INotifyPropertyChanged
     /// <summary>The macOS row's caption: "72% · 23.47MiB/s · 00:18", "Paused · 30%", "Done · 1080p · MP4"…</summary>
     [JsonIgnore] public string StatusLine => State switch
     {
-        TransferState.Queued => "Queued",
-        TransferState.Active when Progress.Detail.Length == 0 => Progress.Processing ? "Finalizing…" : "Downloading…",
+        TransferState.Queued => Tr.T("Queued"),
+        TransferState.Active when Progress.Detail.Length == 0 => Progress.Processing ? Tr.T("Finalizing…") : Tr.T("Downloading…"),
         TransferState.Active => Progress.Detail.Replace("  ·  ", " · "),
-        TransferState.Paused => $"Paused · {(int)Percent}%",
-        TransferState.Complete => DeliveredNote is { Length: > 0 } note ? DeliveredMismatch ? note : "Done · " + note : "Done",
+        TransferState.Paused => Tr.T("Paused · {0}%", (int)Percent),
+        TransferState.Complete => DeliveredNote is { Length: > 0 } note ? DeliveredMismatch ? note : Tr.T("Done · {0}", note) : Tr.T("Done"),
         TransferState.Failed => Detail,
-        _ => "Cancelled"
+        _ => Tr.T("Cancelled")
     };
     /// <summary>"Try latest fixes" or "Retry with stable" when switching engines may fix this failure.</summary>
     [JsonIgnore] public string? RecoveryLabel => Failure.EngineRecovery(this)?.ActionLabel;
-    [JsonIgnore] public string ActionLabel => Stopping ? "Stopping…" : Processing ? "Finishing…" : State switch
+    [JsonIgnore] public string ActionLabel => Stopping ? Tr.T("Stopping…") : Processing ? Tr.T("Finishing…") : State switch
     {
-        TransferState.Complete => "Show file",
-        TransferState.Paused => "Resume",
-        TransferState.Failed when NeedsAnalysis => "Retry analysis",
-        TransferState.Cancelled or TransferState.Failed => "Retry",
-        _ => "Pause"
+        TransferState.Complete => Tr.T("Show file"),
+        TransferState.Paused => Tr.T("Resume"),
+        TransferState.Failed when NeedsAnalysis => Tr.T("Retry analysis"),
+        TransferState.Cancelled or TransferState.Failed => Tr.T("Retry"),
+        _ => Tr.T("Pause")
     };
     [JsonIgnore] public double Percent => State == TransferState.Complete ? 100 : Progress.Percent ?? 0;
     [JsonIgnore] public bool Indeterminate => State == TransferState.Active && Progress.Percent == null;
@@ -171,15 +172,15 @@ public sealed class Download : INotifyPropertyChanged
     // what was delivered; the full error and the file's path are in DetailTip.
     [JsonIgnore] public string Detail => State switch
     {
-        TransferState.Failed => (NeedsAnalysis ? "Analysis error: " : "Error: ") + Failure.Summary(Error),
-        TransferState.Complete when DeliveredNote is { Length: > 0 } note => DeliveredMismatch ? note : "Done  ·  " + note,
-        TransferState.Complete => "Done",
+        TransferState.Failed => NeedsAnalysis ? Tr.T("Analysis error: {0}", Failure.Summary(Error)) : Tr.T("Error: {0}", Failure.Summary(Error)),
+        TransferState.Complete when DeliveredNote is { Length: > 0 } note => DeliveredMismatch ? note : Tr.T("Done  ·  {0}", note),
+        TransferState.Complete => Tr.T("Done"),
         TransferState.Active => Progress.Detail,
         _ => Url.Host
     };
     [JsonIgnore] public string DetailTip => State switch
     {
-        TransferState.Failed => Error ?? "Download failed",
+        TransferState.Failed => Error ?? Tr.T("Download failed"),
         TransferState.Complete => FilePath ?? Detail,
         _ => Detail
     };
@@ -200,16 +201,16 @@ public sealed record SessionLoad(Session Session, QueueRecovery Recovery, int Di
     public string? Notice => Recovery switch
     {
         QueueRecovery.None => null,
-        QueueRecovery.Reset => "The saved queue was damaged, so Downbender started with an empty queue." + Kept,
+        QueueRecovery.Reset => Tr.T("The saved queue was damaged, so Downbender started with an empty queue.") + " " + Kept,
         _ => Discarded switch
         {
-            0 => "Part of the saved queue was damaged and has been reset.",
-            1 => "One saved download was damaged and could not be restored.",
-            _ => $"{Discarded} saved downloads were damaged and could not be restored."
-        } + Kept
+            0 => Tr.T("Part of the saved queue was damaged and has been reset."),
+            1 => Tr.T("One saved download was damaged and could not be restored."),
+            _ => Tr.T("{0} saved downloads were damaged and could not be restored.", Discarded)
+        } + " " + Kept
     };
 
-    private string Kept => Copy != null ? $" A copy of the old queue is in {Copy}" : " A copy of the old queue could not be kept.";
+    private string Kept => Copy != null ? Tr.T("A copy of the old queue is in {0}", Copy) : Tr.T("A copy of the old queue could not be kept.");
 }
 
 public sealed class Session

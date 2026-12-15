@@ -8,11 +8,11 @@ public static class FormatLabels
     /// <summary>"1080p", "2160p (4K)", "Maximum available", "Extract MP3"…</summary>
     public static string Label(Format format) => format.Kind switch
     {
-        Output.Video => format.Height is int height ? Height(height) : "Maximum available",
-        Output.MP3 => "Extract MP3",
-        Output.M4A => "Extract M4A",
-        Output.Opus => "Extract Opus",
-        _ => "Direct file"
+        Output.Video => format.Height is int height ? Height(height) : Tr.T("Maximum available"),
+        Output.MP3 => Tr.T("Extract MP3"),
+        Output.M4A => Tr.T("Extract M4A"),
+        Output.Opus => Tr.T("Extract Opus"),
+        _ => Tr.T("Direct file")
     };
 
     public static string Height(int height) => height switch
@@ -29,12 +29,12 @@ public static class FormatLabels
         Output.MP3 => "MP3",
         Output.M4A => "M4A",
         Output.Opus => "Opus",
-        _ => "File"
+        _ => Tr.T("File")
     };
 
     /// <summary>A height used as a ceiling (playlists, preferences): "Up to 1080p".</summary>
     public static string Preference(Format format) =>
-        format is { Kind: Output.Video, Height: not null } ? "Up to " + Label(format) : Label(format);
+        format is { Kind: Output.Video, Height: not null } ? Tr.T("Up to {0}", Label(format)) : Label(format);
 
     /// <summary>A choice for one video: "1080p · MP4 · ~312.0 MiB", "Extract MP3".</summary>
     public static string Option(Format format, long? bytes = null)
@@ -47,9 +47,9 @@ public static class FormatLabels
     /// <summary>What a screen reader says for <see cref="Option"/>.</summary>
     public static string OptionName(Format format, long? bytes = null)
     {
-        var parts = IsAudio(format) ? new List<string> { $"Extract audio as {Container(format)}" }
-            : [Label(format), $"{Container(format)} output"];
-        if (bytes is long size and > 0) parts.Add("approximately " + FileInfoPreview.Bytes(size));
+        var parts = IsAudio(format) ? new List<string> { Tr.T("Extract audio as {0}", Container(format)) }
+            : [Label(format), Tr.T("{0} output", Container(format))];
+        if (bytes is long size and > 0) parts.Add(Tr.T("approximately {0}", FileInfoPreview.Bytes(size)));
         return string.Join(", ", parts);
     }
 
@@ -58,14 +58,14 @@ public static class FormatLabels
         IsAudio(format) ? Preference(format) : $"{Preference(format)} · {Container(format)}";
 
     public static string ChoiceName(Format format) =>
-        IsAudio(format) ? $"Extract audio as {Container(format)}" : $"{Preference(format)}, {Container(format)} output";
+        IsAudio(format) ? Tr.T("Extract audio as {0}", Container(format)) : Tr.T("{0}, {1} output", Preference(format), Container(format));
 
     /// <summary>The playlist chooser's line under the picker (macOS selectionDetail).</summary>
     public static string PlaylistDetail(Format format) => format switch
     {
-        { Kind: Output.Video, Height: null } => "Downloads the highest available resolution for each video.",
-        { Kind: Output.Video, Height: int height } => $"Each video uses the closest available resolution at or below {height}p.",
-        _ => $"Extracts the audio from every item as {Container(format)}."
+        { Kind: Output.Video, Height: null } => Tr.T("Downloads the highest available resolution for each video."),
+        { Kind: Output.Video, Height: int height } => Tr.T("Each video uses the closest available resolution at or below {0}p.", height),
+        _ => Tr.T("Extracts the audio from every item as {0}.", Container(format))
     };
 }
 

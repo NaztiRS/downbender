@@ -55,7 +55,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private const string WaitForReview = "Available once the link in Downbender has been reviewed";
+    private static string WaitForReview => Tr.T("Available once the link in Downbender has been reviewed");
 
     /// <summary>
     /// "Restart Downbender" was clicked: the owner confirms if downloads are running, then closes
@@ -91,12 +91,12 @@ public partial class SettingsWindow : Window
     public SettingsWindow() : this(new Preferences(), new Session(), null, null) { }
 
     internal static string TrayNoteFor(DesktopSystem system) => system == DesktopSystem.Linux
-        ? "Closing the window keeps downloads going from the tray icon, when the desktop shows one."
-        : "Closing the window keeps downloads going from the notification area.";
+        ? Tr.T("Closing the window keeps downloads going from the tray icon, when the desktop shows one.")
+        : Tr.T("Closing the window keeps downloads going from the notification area.");
 
-    internal static string CookiesNoteFor(DesktopSystem system) =>
-        "Downbender lets yt-dlp read cookies from the selected browser. "
-        + (system == DesktopSystem.Linux ? "Firefox works best." : "Firefox works best on Windows.");
+    internal static string CookiesNoteFor(DesktopSystem system) => system == DesktopSystem.Linux
+        ? Tr.T("Downbender lets yt-dlp read cookies from the selected browser. Firefox works best.")
+        : Tr.T("Downbender lets yt-dlp read cookies from the selected browser. Firefox works best on Windows.");
 
     /// <param name="preferences">Saved after every change (Preferences.Save).</param>
     /// <param name="session">The queue's session: its Parallelism and Folder are edited here.</param>
@@ -112,11 +112,11 @@ public partial class SettingsWindow : Window
         TrayNote.Text = TrayNoteFor(DesktopSystems.Current);
         CookiesNote.Text = CookiesNoteFor(DesktopSystems.Current);
 
-        VersionText.Text = "V" + (app?.CurrentVersion ?? MainWindow.AppVersion);
+        VersionText.Text = "V" + (app?.CurrentVersion ?? MainWindow.AppVersion); // i18n: keep
         Quality.ItemsSource = Preferences.QualityChoices.Select(Preferences.QualityLabel).ToList();
         // Each language in its own name, so it can be found whatever the language shown.
         Language.ItemsSource = new[] { Tr.T("System"), "English", "Español" };
-        NameStyle.ItemsSource = NameTemplates.Presets.Select(p => p.Title).Append("Custom…").ToList();
+        NameStyle.ItemsSource = NameTemplates.Presets.Select(p => p.Title).Append(Tr.T("Custom…")).ToList();
 
         Parallelism.ValueChanged += (_, _) => Changed(() =>
         {
@@ -352,7 +352,7 @@ public partial class SettingsWindow : Window
     {
         cookieChoices.Clear();
         cookieChoices.Add(null);
-        var labels = new List<string> { "None" };
+        var labels = new List<string> { Tr.T("None") };
         var browsers = Cookies.Installed().ToList();
         if (Cookies.Find(preferences.CookiesBrowser) is { } saved && !browsers.Contains(saved)) browsers.Add(saved);
         foreach (var browser in browsers)
@@ -366,7 +366,7 @@ public partial class SettingsWindow : Window
 
     private void ShowSaveError(string message)
     {
-        QualityDetail.Text = "Settings could not be saved: " + message;
+        QualityDetail.Text = Tr.T("Settings could not be saved: {0}", message);
         QualityDetail.Classes.Set("error", true);
     }
 
@@ -390,7 +390,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception error)
         {
-            FolderName.Text = "Cannot select folder: " + error.Message;
+            FolderName.Text = Tr.T("Cannot select folder: {0}", error.Message);
         }
     }
 
@@ -451,8 +451,8 @@ public partial class SettingsWindow : Window
         bool saved = IsSaved;
         string status;
         if (customStyle && NameTemplates.PresetFor(SelectedTemplate) is { } preset)
-            status = saved ? $"Using {preset.Title}" : $"{preset.Title} preset";
-        else status = saved ? "Saved" : "Not saved";
+            status = saved ? Tr.T("Using {0}", preset.Title) : Tr.T("{0} preset", preset.Title);
+        else status = saved ? Tr.T("Saved") : Tr.T("Not saved");
         NameStatus.Text = (saved ? "✓ " : "○ ") + status.ToUpperInvariant();
         NameStatus.Classes.Set("saved", saved);
         if (NameTemplates.ValidationMessage(customDraft) is { } message)
@@ -463,7 +463,7 @@ public partial class SettingsWindow : Window
         }
         else
         {
-            CustomMessage.Text = "Advanced: fields such as %(title)s and %(channel)s are replaced when the file is named.";
+            CustomMessage.Text = Tr.T("Advanced: fields such as %(title)s and %(channel)s are replaced when the file is named.");
             CustomMessage.Classes.Set("error", false);
             CustomMessage.Classes.Set("note", true);
         }
@@ -495,9 +495,9 @@ public partial class SettingsWindow : Window
             if (preferences.EngineChannel == Preferences.NightlyChannel && !InstallingNightly)
             {
                 if (!engine.NightlyInstalled)
-                    FallBackToStable("The installed nightly engine is missing or isn't executable. Stable is active.");
+                    FallBackToStable(Tr.T("The installed nightly engine is missing or isn't executable. Stable is active."));
                 else if (await Task.Run(() => engine.ValidateNightlyAsync()) == null)
-                    FallBackToStable("Nightly couldn't launch or report its version. Stable is active.");
+                    FallBackToStable(Tr.T("Nightly couldn't launch or report its version. Stable is active."));
             }
         }
         catch (Exception) { } // Versions are informative only.
@@ -524,7 +524,7 @@ public partial class SettingsWindow : Window
         string? version = await Task.Run(() => engine.ValidateNightlyAsync());
         if (version == null)
         {
-            FallBackToStable("Nightly couldn't launch or report its version. Stable is active.");
+            FallBackToStable(Tr.T("Nightly couldn't launch or report its version. Stable is active."));
             return;
         }
         preferences.EngineChannel = Preferences.NightlyChannel;
@@ -555,11 +555,11 @@ public partial class SettingsWindow : Window
         if (result.Status is EngineUpdateStatus.Updated or EngineUpdateStatus.UpToDate)
             preferences.EngineChannel = Preferences.NightlyChannel;
         else
-            engineFailure = $"Couldn't install the latest fixes. {DiagnosticName(preferences.EngineChannel)} remains active. {result.Error}".Trim();
+            engineFailure = (preferences.EngineChannel == Preferences.NightlyChannel
+                ? Tr.T("Couldn't install the latest fixes. Nightly remains active. {0}", result.Error)
+                : Tr.T("Couldn't install the latest fixes. Stable remains active. {0}", result.Error)).Trim();
         RefreshEngine();
     }
-
-    private static string DiagnosticName(string channel) => channel == Preferences.NightlyChannel ? "Nightly" : "Stable";
 
     /// <summary>The progress or the outcome of "Update yt-dlp"; an empty text hides it.</summary>
     public void ShowEngineUpdate(string text, bool busy)
@@ -578,7 +578,7 @@ public partial class SettingsWindow : Window
             EngineUpdateRequested();
             return;
         }
-        ShowEngineUpdate("Checking for a newer yt-dlp…", busy: true);
+        ShowEngineUpdate(Tr.T("Checking for a newer yt-dlp…"), busy: true);
         EngineUpdateResult result;
         try { result = await Task.Run(() => engine.CheckAndUpdateAsync(manual: true)); }
         catch (Exception error) { result = new(EngineUpdateStatus.Failed, engine.ActiveVersion, null, error.Message); }
@@ -591,8 +591,8 @@ public partial class SettingsWindow : Window
         if (at is not { } time) return null;
         var local = time.ToLocalTime();
         return local.Date == DateTime.Today
-            ? "Checked for updates today at " + local.ToString("t", CultureInfo.CurrentCulture)
-            : "Checked for updates on " + local.ToString("d", CultureInfo.CurrentCulture);
+            ? Tr.T("Checked for updates today at {0}", local.ToString("t", CultureInfo.CurrentCulture))
+            : Tr.T("Checked for updates on {0}", local.ToString("d", CultureInfo.CurrentCulture));
     }
 
     private void RefreshEngine()
@@ -608,24 +608,24 @@ public partial class SettingsWindow : Window
         finally { loading = false; }
         NightlyEngine.IsVisible = nightlyInstalled;
         EngineChoice.IsEnabled = !InstallingNightly && engine != null;
-        EngineUsing.Text = "Using " + (nightly ? "Nightly" : "Stable");
+        EngineUsing.Text = Tr.T("Using {0}", nightly ? "Nightly" : Tr.T("Stable"));
         string stable = engine?.ActiveVersion is { } version
-            ? version + (engine.UsesUpdatedEngine ? " (updated)" : "")
-            : "bundled version";
+            ? (engine.UsesUpdatedEngine ? Tr.T("{0} (updated)", version) : version)
+            : Tr.T("bundled version");
         EngineVersions.Text = !nightlyInstalled
-            ? $"Stable {stable} · Nightly not installed"
-            : $"Stable {stable} · Nightly {engine!.NightlyVersion ?? "installed"}";
+            ? Tr.T("Stable {0} · Nightly not installed", stable)
+            : Tr.T("Stable {0} · Nightly {1}", stable, engine!.NightlyVersion ?? Tr.T("installed"));
 
         bool installing = InstallingNightly;
         EngineProgressPanel.IsVisible = installing;
         EngineProgress.IsIndeterminate = installing && engineFraction is null or 0;
         EngineProgress.Value = engineFraction ?? 0;
-        EnginePercent.Text = engineFraction is double f and > 0 ? $"{(int)(Math.Clamp(f, 0, 1) * 100)}%" : "Downloading…";
+        EnginePercent.Text = engineFraction is double f and > 0 ? $"{(int)(Math.Clamp(f, 0, 1) * 100)}%" : Tr.T("Downloading…");
         EngineFailure.IsVisible = !installing && engineFailure != null;
         EngineError.Text = engineFailure ?? "";
         UseStable.IsVisible = preferences.EngineChannel != Preferences.StableChannel;
         LatestFixes.IsVisible = !installing && engineFailure == null && engine != null;
-        LatestFixes.Content = nightlyInstalled ? "Update latest fixes" : "Try latest fixes";
+        LatestFixes.Content = nightlyInstalled ? Tr.T("Update latest fixes") : Tr.T("Try latest fixes");
         UpdateEngine.IsVisible = engine != null;
         UpdateEngine.IsEnabled = !updatingEngine;
         string? checkedText = CheckedText(engine?.LastChecked);
@@ -674,60 +674,60 @@ public partial class SettingsWindow : Window
         switch (app)
         {
             case null or { IsInstalled: false }:
-                UpdateTitle.Text = "Downbender application";
-                UpdateDetail.Text = "Updates need the installed app (Downbender-win-Setup.exe).";
+                UpdateTitle.Text = Tr.T("Downbender application");
+                UpdateDetail.Text = Tr.T("Updates need the installed app (Downbender-win-Setup.exe).");
                 UpdateAction.IsVisible = false;
                 break;
             case { State: AppUpdater.Phase.Checking }:
-                UpdateTitle.Text = "Checking…";
+                UpdateTitle.Text = Tr.T("Checking…");
                 UpdateDetail.Text = "";
                 UpdateProgressPanel.IsVisible = true;
-                UpdateProgressTitle.Text = "Checking for updates";
+                UpdateProgressTitle.Text = Tr.T("Checking for updates");
                 UpdatePercent.Text = "";
                 UpdateProgress.IsIndeterminate = true;
                 UpdateAction.IsVisible = false;
                 break;
             case { State: AppUpdater.Phase.Downloading } downloading:
-                UpdateTitle.Text = "Updating Downbender";
-                UpdateDetail.Text = $"Downbender v{current} → v{downloading.AvailableVersion}";
+                UpdateTitle.Text = Tr.T("Updating Downbender");
+                UpdateDetail.Text = $"Downbender v{current} → v{downloading.AvailableVersion}"; // i18n: keep
                 UpdateProgressPanel.IsVisible = true;
-                UpdateProgressTitle.Text = "Updating Downbender";
-                UpdatePercent.Text = $"{downloading.Progress}%";
+                UpdateProgressTitle.Text = Tr.T("Updating Downbender");
+                UpdatePercent.Text = $"{downloading.Progress}%"; // i18n: keep
                 UpdateProgress.IsIndeterminate = false;
                 UpdateProgress.Value = downloading.Progress;
                 UpdateAction.IsVisible = false;
                 break;
             case { State: AppUpdater.Phase.Available } available:
-                UpdateTitle.Text = "Update available";
-                UpdateDetail.Text = $"Downbender v{current} → v{available.AvailableVersion}";
-                UpdateAction.Content = "Update now";
+                UpdateTitle.Text = Tr.T("Update available");
+                UpdateDetail.Text = $"Downbender v{current} → v{available.AvailableVersion}"; // i18n: keep
+                UpdateAction.Content = Tr.T("Update now");
                 UpdateAction.Classes.Set("primary", true);
                 break;
             case { IsReadyToApply: true } ready:
-                UpdateTitle.Text = "Downbender was updated";
+                UpdateTitle.Text = Tr.T("Downbender was updated");
                 UpdateTitle.Classes.Set("success", true);
-                UpdateDetail.Text = $"Version {ready.ReadyVersion} installs when you restart. Restart whenever you're ready.";
-                UpdateAction.Content = "Restart Downbender";
+                UpdateDetail.Text = Tr.T("Version {0} installs when you restart. Restart whenever you're ready.", ready.ReadyVersion);
+                UpdateAction.Content = Tr.T("Restart Downbender");
                 UpdateAction.Classes.Set("primary", true);
                 // The restart closes the window, which waits while a link is being checked.
                 UpdateAction.IsEnabled = !reviewing;
                 ToolTip.SetTip(UpdateAction, reviewing ? WaitForReview : null);
                 break;
             case { State: AppUpdater.Phase.UpToDate }:
-                UpdateTitle.Text = $"Downbender v{current} is up to date";
+                UpdateTitle.Text = Tr.T("Downbender v{0} is up to date", current);
                 UpdateTitle.Classes.Set("success", true);
                 UpdateDetail.Text = "";
-                UpdateAction.Content = "Check again";
+                UpdateAction.Content = Tr.T("Check again");
                 break;
             case { State: AppUpdater.Phase.Failed } failed:
-                UpdateTitle.Text = "Update failed";
+                UpdateTitle.Text = Tr.T("Update failed");
                 UpdateDetail.Text = failed.Error ?? "";
-                UpdateAction.Content = "Retry";
+                UpdateAction.Content = Tr.T("Retry");
                 break;
             default:
-                UpdateTitle.Text = "Downbender application";
-                UpdateDetail.Text = "Checks for a newer Downbender release.";
-                UpdateAction.Content = "Check for updates";
+                UpdateTitle.Text = Tr.T("Downbender application");
+                UpdateDetail.Text = Tr.T("Checks for a newer Downbender release.");
+                UpdateAction.Content = Tr.T("Check for updates");
                 break;
         }
     }

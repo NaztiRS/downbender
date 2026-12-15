@@ -5,6 +5,7 @@ using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -52,6 +53,12 @@ public partial class MainWindow : Window, IQueueSurface
     private bool checkingApp;
     private bool updatingEngine;
 
+    // Accessible names of a row's buttons, which name their download ("Remove: title"), in the language in use.
+    public static readonly IValueConverter CancelName = new FuncValueConverter<string?, string>(title => Tr.T("Cancel: {0}", title));
+    public static readonly IValueConverter DiagnosticsName =
+        new FuncValueConverter<string?, string>(title => Tr.T("Show error diagnostics: {0}", title));
+    public static readonly IValueConverter RemoveName = new FuncValueConverter<string?, string>(title => Tr.T("Remove: {0}", title));
+
     /// <summary>Folder of the bundled yt-dlp, FFmpeg, FFprobe and Deno (see scripts/bundle-desktop.py).</summary>
     internal static string Tools => Path.Combine(AppContext.BaseDirectory, "tools");
 
@@ -92,6 +99,8 @@ public partial class MainWindow : Window, IQueueSurface
         if (appUpdates != null) appUpdates.AutoUpdate = () => prefs.AutoUpdate;
         queue = new(session, new TransferEngine(direct, media));
         InitializeComponent();
+        // Set here: an apostrophe can't go in {l:Tr '…'}.
+        UpdateDetail.Text = Tr.T("Restart when you're ready.");
         // The TextBox inserts a new line for Enter before bubbling handlers run, so listen while tunnelling.
         Address.AddHandler(KeyDownEvent, AddressKeyDown, RoutingStrategies.Tunnel);
         // Window shortcuts (Ctrl+, and Ctrl+Shift+V) run before the focused control sees the keys.
@@ -141,37 +150,38 @@ public partial class MainWindow : Window, IQueueSurface
         if (Live && Desktop.Integrated) ListenForShowRequests();
         if (!session.Accepted)
         {
-            var answer = await Ask("Before you start",
-                "Only download content you have the right to save. You are responsible for what you download and how you use it. Files may be harmful. Downbender is provided as-is, without warranty.",
-                "Quit", "I understand");
-            if (answer != "I understand") { Close(); return; }
+            string understand = Tr.T("I understand");
+            var answer = await Ask(Tr.T("Before you start"),
+                Tr.T("Only download content you have the right to save. You are responsible for what you download and how you use it. Files may be harmful. Downbender is provided as-is, without warranty."),
+                Tr.T("Quit"), understand);
+            if (answer != understand) { Close(); return; }
             session.Accepted = true;
             try
             {
                 using var downloads = await StorageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Downloads);
                 if (downloads?.TryGetLocalPath() is string folder) session.Folder = folder;
             }
-            catch (Exception error) { ShowNotice("Could not locate Downloads. " + error.Message); }
+            catch (Exception error) { ShowNotice(Tr.T("Could not locate Downloads.") + " " + error.Message); }
             Refresh();
         }
         var notices = new List<string>();
         // Opening Downbender.exe from inside the ZIP in Explorer extracts that file alone.
         if (OperatingSystem.IsWindows() && Live && MissingTools(Tools))
-            notices.Add("Downbender's tools are missing, so media downloads won't work. If you opened it from the ZIP, "
-                + "right-click the ZIP, choose Extract All, and open Downbender.exe from the extracted folder.");
+            notices.Add(Tr.T("Downbender's tools are missing, so media downloads won't work. If you opened it from the ZIP, right-click the ZIP, choose Extract All, and open Downbender.exe from the extracted folder."));
         if (startupNotice != null) notices.Add(startupNotice);
-        else if (AppUpdater.RestartedVersion is string version) notices.Add($"Downbender was updated to {version}.");
+        else if (AppUpdater.RestartedVersion is string version) notices.Add(Tr.T("Downbender was updated to {0}.", version));
         if (preferences.WasDamaged)
         {
-            notices.Add("The saved settings were damaged, so Downbender started with the default settings."
-                + (preferences.DamagedCopy is { } copy ? $" A copy of the old settings is in {copy}" : " A copy of the old settings could not be kept."));
+            notices.Add(preferences.DamagedCopy is { } copy
+                ? Tr.T("The saved settings were damaged, so Downbender started with the default settings. A copy of the old settings is in {0}", copy)
+                : Tr.T("The saved settings were damaged, so Downbender started with the default settings. A copy of the old settings could not be kept."));
             // Saving the defaults replaces the damaged file, so this is said once.
             try { preferences.Save(); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         if (preferences.ReadError is { } unreadable)
-            notices.Add($"Downbender couldn't read its saved settings ({unreadable.TrimEnd('.')}), so it started with the default "
-                + "settings. Changes made now are not saved, and the saved settings are used again at the next start.");
+            notices.Add(Tr.T("Downbender couldn't read its saved settings ({0}), so it started with the default settings. Changes made now are not saved, and the saved settings are used again at the next start.",
+                unreadable.TrimEnd('.')));
         if (notices.Count > 0) ShowNotice(string.Join(" ", notices));
         if (Live)
         {
@@ -288,9 +298,9 @@ public partial class MainWindow : Window, IQueueSurface
         if (queue.Finishing.Count is int finishing and > 0)
         {
             ShowNotice(finishing == 1
-                ? "Finishing a conversion before closing. Quit now to redo it next time."
-                : $"Finishing {finishing} conversions before closing. Quit now to redo them next time.");
-            Dismiss.Content = "Quit now";
+                ? Tr.T("Finishing a conversion before closing. Quit now to redo it next time.")
+                : Tr.T("Finishing {0} conversions before closing. Quit now to redo them next time.", finishing));
+            Dismiss.Content = Tr.T("Quit now");
         }
         await Task.WhenAll(stopping, intake ?? Task.CompletedTask);
         if (stopped) return;
@@ -304,7 +314,7 @@ public partial class MainWindow : Window, IQueueSurface
     {
         if (sessionPath == null || !session.Accepted) return;
         try { session.Save(sessionPath); }
-        catch (Exception error) { ShowNotice("Cannot save the queue. " + error.Message); }
+        catch (Exception error) { ShowNotice(Tr.T("Cannot save the queue.") + " " + error.Message); }
     }
 
     private void Refresh()
@@ -312,14 +322,14 @@ public partial class MainWindow : Window, IQueueSurface
         SyncRows();
         int count = session.Jobs.Count;
         Total.Text = count.ToString("00");
-        TotalLabel.Text = count == 1 ? "job total" : "jobs total";
-        CompactTotal.Text = "QUEUE " + count.ToString("00");
+        TotalLabel.Text = count == 1 ? Tr.T("job total") : Tr.T("jobs total");
+        CompactTotal.Text = Tr.T("QUEUE {0}", count.ToString("00"));
         RefreshFilters();
         int pausable = session.Jobs.Count(j => j.CanPause), resumable = session.Jobs.Count(j => j.IsPaused);
         PauseAll.IsEnabled = pausable > 0;
         ResumeAll.IsEnabled = resumable > 0;
-        DescribeBatch(PauseAll, "Pause", pausable);
-        DescribeBatch(ResumeAll, "Resume", resumable);
+        DescribeBatch(PauseAll, pausable, Tr.T("No downloads to pause"), Tr.T("Pause 1 download"), Tr.T("Pause {0} downloads", pausable));
+        DescribeBatch(ResumeAll, resumable, Tr.T("No downloads to resume"), Tr.T("Resume 1 download"), Tr.T("Resume {0} downloads", resumable));
         RefreshDialogButtons();
         // macOS: an empty queue shows the mark alone, without the sidebar; filters that match
         // nothing say so in place of the list.
@@ -327,22 +337,22 @@ public partial class MainWindow : Window, IQueueSurface
         QueueArea.IsVisible = count > 0;
         FilteredEmpty.IsVisible = count > 0 && rows.Count == 0;
         FolderName.Text = FolderLabel(session.Folder);
-        ToolTip.SetTip(FolderButton, $"{session.Folder}\nChoose a download folder");
-        AutomationProperties.SetName(FolderButton, "Output folder: " + session.Folder);
-        AutomationProperties.SetHelpText(FolderButton, "Choose a download folder");
+        ToolTip.SetTip(FolderButton, session.Folder + "\n" + Tr.T("Choose a download folder"));
+        AutomationProperties.SetName(FolderButton, Tr.T("Output folder: {0}", session.Folder));
+        AutomationProperties.SetHelpText(FolderButton, Tr.T("Choose a download folder"));
         ApplyWidth();
         RefreshMark();
         Save();
     }
 
     // macOS help of the batch buttons: "Pause 2 downloads", or "No downloads to pause".
-    private static void DescribeBatch(Button button, string action, int count)
+    private static void DescribeBatch(Button button, int count, string none, string one, string many)
     {
         string help = count switch
         {
-            0 => $"No downloads to {action.ToLowerInvariant()}",
-            1 => $"{action} 1 download",
-            _ => $"{action} {count} downloads"
+            0 => none,
+            1 => one,
+            _ => many
         };
         ToolTip.SetTip(button, help);
         AutomationProperties.SetHelpText(button, help);
@@ -380,14 +390,14 @@ public partial class MainWindow : Window, IQueueSurface
         if (settings != null && settings.Reviewing == idle) settings.Reviewing = !idle;
         int cancellable = session.Jobs.Count(j => j.CanCancel);
         CancelAll.IsEnabled = idle && cancellable > 0;
-        DescribeBatch(CancelAll, "Cancel", cancellable);
+        DescribeBatch(CancelAll, cancellable, Tr.T("No downloads to cancel"), Tr.T("Cancel 1 download"), Tr.T("Cancel {0} downloads", cancellable));
         // Retrying failed links analyses them again, so it waits for the current review too.
         int retryable = session.Jobs.Count(IsRetryableFailure);
         RetryStable.IsVisible = RetryNightly.IsVisible = retryable > 0;
         RetryStable.IsEnabled = RetryNightly.IsEnabled = idle && !switchingEngine;
-        string operations = retryable == 1 ? "1 failed yt-dlp operation" : $"{retryable} failed yt-dlp operations";
-        ToolTip.SetTip(RetryStable, $"Retry {operations} with Stable");
-        ToolTip.SetTip(RetryNightly, $"Retry {operations} with Nightly");
+        string operations = retryable == 1 ? Tr.T("1 failed yt-dlp operation") : Tr.T("{0} failed yt-dlp operations", retryable);
+        ToolTip.SetTip(RetryStable, Tr.T("Retry {0} with Stable", operations));
+        ToolTip.SetTip(RetryNightly, Tr.T("Retry {0} with Nightly", operations));
         bool settled = session.Jobs.Any(j => j.Settled);
         Clear.IsVisible = settled;
         Clear.IsEnabled = !switchingEngine && session.Jobs.Any(j => j.Settled && !j.Stopping);
@@ -439,7 +449,7 @@ public partial class MainWindow : Window, IQueueSurface
     {
         Message.Text = text;
         Notice.IsVisible = true;
-        Dismiss.Content = analysis == null ? "Dismiss" : "Stop";
+        Dismiss.Content = analysis == null ? Tr.T("Dismiss") : Tr.T("Stop");
         noticeAction = actionLabel != null ? action : null;
         NoticeAction.IsVisible = noticeAction != null;
         NoticeAction.Content = actionLabel;
@@ -502,7 +512,7 @@ public partial class MainWindow : Window, IQueueSurface
             foreach (var url in urls)
             {
                 token.ThrowIfCancellationRequested();
-                ShowNotice($"Checking {url.Host}…");
+                ShowNotice(Tr.T("Checking {0}…", url.Host));
                 var jobs = await ReviewAsync(url, token);
                 token.ThrowIfCancellationRequested();
                 if (jobs is { Count: > 0 })
@@ -559,10 +569,11 @@ public partial class MainWindow : Window, IQueueSurface
         bool file = asFile || Links.LooksLikeFile(url);
         if (!asFile && Links.LooksLikeMediaFile(url))
         {
-            string? decision = await Ask("Choose how to save this link", Links.FileName(url),
-                "Cancel", "Choose format", "Original file");
-            if (decision is null or "Cancel") return null;
-            file = decision == "Original file";
+            string original = Tr.T("Original file");
+            string? decision = await Ask(Tr.T("Choose how to save this link"), Links.FileName(url),
+                Tr.T("Cancel"), Tr.T("Choose format"), original);
+            if (decision == null || decision == Tr.T("Cancel")) return null;
+            file = decision == original;
         }
 
         if (!file)
@@ -571,10 +582,11 @@ public partial class MainWindow : Window, IQueueSurface
             if ((url.Host == "youtu.be" || url.Host == "youtube.com" || url.Host.EndsWith(".youtube.com"))
                 && url.Query.Contains("list=") && (url.Query.Contains("v=") || url.Host == "youtu.be"))
             {
-                var scope = await Ask("This video is in a playlist", "Which would you like to review?",
-                    "Cancel", "Playlist", "Single video");
-                if (scope is null or "Cancel") return null;
-                expand = scope == "Playlist";
+                string playlist = Tr.T("Playlist");
+                var scope = await Ask(Tr.T("This video is in a playlist"), Tr.T("Which would you like to review?"),
+                    Tr.T("Cancel"), playlist, Tr.T("Single video"));
+                if (scope == null || scope == Tr.T("Cancel")) return null;
+                expand = scope == playlist;
             }
             Probe probe;
             try { probe = await media.InspectAsync(url, expand, token, channel); }
@@ -590,7 +602,7 @@ public partial class MainWindow : Window, IQueueSurface
             if (preferences.ImmediateFormat(probe) is { } format)
                 return [new Download { Url = probe.Entries[0].Url, Title = probe.Title, Folder = session.Folder, Format = format }];
             var jobs = await Modal(() => Prompts.Review(this, probe, session.Folder, preferences: preferences));
-            if (probe.Playlist && jobs?.Any(j => j.Url.Scheme == "http") == true && !await AllowHttp("playlist entries"))
+            if (probe.Playlist && jobs?.Any(j => j.Url.Scheme == "http") == true && !await AllowHttp(Tr.T("playlist entries")))
                 return null;
             return jobs;
         }
@@ -610,8 +622,8 @@ public partial class MainWindow : Window, IQueueSurface
     }
 
     private async Task<bool> AllowHttp(string host) =>
-        await Ask("Unencrypted link", $"The connection to {host} uses HTTP. Others could see or change the download.",
-            "Cancel", "Continue") == "Continue";
+        await Ask(Tr.T("Unencrypted link"), Tr.T("The connection to {0} uses HTTP. Others could see or change the download.", host),
+            Tr.T("Cancel"), Tr.T("Continue")) == Tr.T("Continue");
 
     // Every dialog goes through here so links from the browser wait instead of opening a second one.
     private async Task<T> Modal<T>(Func<Task<T>> show)
@@ -657,8 +669,8 @@ public partial class MainWindow : Window, IQueueSurface
     {
         if (analysis != null) return;
         // The safe choice is the default for Enter, so a stray key press keeps the downloads.
-        if (await Modal(() => Prompts.Ask(this, "Cancel unfinished downloads?",
-                "This removes their partial files. Completed files are kept.", 0, "Keep downloads", "Cancel all")) == "Cancel all")
+        if (await Modal(() => Prompts.Ask(this, Tr.T("Cancel unfinished downloads?"),
+                Tr.T("This removes their partial files. Completed files are kept."), 0, Tr.T("Keep downloads"), Tr.T("Cancel all"))) == Tr.T("Cancel all"))
             queue.Stop(session.Jobs, cancel: true);
     }
 
@@ -708,8 +720,8 @@ public partial class MainWindow : Window, IQueueSurface
     // this one. The pipe name does not depend on the copy, so links keep arriving either way.
     // On Linux the extension folder stays where it was (ExtensionCopy), so the browser needs nothing.
     internal static string MovedNotice(bool linux) => linux
-        ? "Downbender moved, so the browser connection now uses this copy."
-        : "Downbender moved, so the browser connection now uses this copy. If your browser reports an error for Downbender Companion, load it again from Browser extension → Show folder.";
+        ? Tr.T("Downbender moved, so the browser connection now uses this copy.")
+        : Tr.T("Downbender moved, so the browser connection now uses this copy. If your browser reports an error for Downbender Companion, load it again from Browser extension → Show folder.");
 
     private void ConnectBrowserOnStart()
     {
@@ -726,7 +738,7 @@ public partial class MainWindow : Window, IQueueSurface
         }
         catch (Exception error)
         {
-            ShowNotice("Could not connect the browser extension to this copy of Downbender. Use Browser extension → Install extension. " + error.Message);
+            ShowNotice(Tr.T("Could not connect the browser extension to this copy of Downbender. Use Browser extension → Install extension.") + " " + error.Message);
         }
     }
 
@@ -750,7 +762,7 @@ public partial class MainWindow : Window, IQueueSurface
         try
         {
             await BrowserBridge.ListenAsync(AcceptFromBrowser, source.Token,
-                error => ShowNotice("The browser connection was interrupted and keeps retrying. " + error.Message));
+                error => ShowNotice(Tr.T("The browser connection was interrupted and keeps retrying.") + " " + error.Message));
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }
         catch (Exception error) { ShowNotice(error.Message); }
@@ -803,9 +815,9 @@ public partial class MainWindow : Window, IQueueSurface
         Address.Text = Address.Text!.TrimEnd() + Environment.NewLine + string.Join(Environment.NewLine, links);
         string note = from switch
         {
-            [LinkSource.Browser] => "Links from your browser were added to the box. Press Enter to review them.",
-            [LinkSource.Pasted] => "The pasted links were added to the box. Press Enter to review them.",
-            _ => "New links were added to the box. Press Enter to review them."
+            [LinkSource.Browser] => Tr.T("Links from your browser were added to the box. Press Enter to review them."),
+            [LinkSource.Pasted] => Tr.T("The pasted links were added to the box. Press Enter to review them."),
+            _ => Tr.T("New links were added to the box. Press Enter to review them.")
         };
         ShowNotice(Notice.IsVisible && Message.Text is { Length: > 0 } shown ? shown + " " + note : note);
     }
@@ -840,7 +852,7 @@ public partial class MainWindow : Window, IQueueSurface
         preferences.EngineChannel = Preferences.StableChannel;
         try { preferences.Save(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        ShowNotice("Nightly couldn't launch or report its version. Stable is active.");
+        ShowNotice(Tr.T("Nightly couldn't launch or report its version. Stable is active."));
     }
 
     // The macOS banners under the URL bar: "Updating Downbender" with its progress, "Downbender was
@@ -864,19 +876,19 @@ public partial class MainWindow : Window, IQueueSurface
         string? help = null;
         if (downloading)
         {
-            UpdateText.Text = "Updating Downbender";
+            UpdateText.Text = Tr.T("Updating Downbender");
             int percent = Math.Clamp(app!.Progress, 0, 100);
             UpdateProgress.Value = percent;
-            UpdatePercent.Text = $"{percent}%";
-            help = $"Downloading Downbender {app.AvailableVersion}";
+            UpdatePercent.Text = $"{percent}%"; // i18n: keep (a number)
+            help = Tr.T("Downloading Downbender {0}", app.AvailableVersion);
         }
         else if (ready)
         {
-            UpdateText.Text = "Downbender was updated";
+            UpdateText.Text = Tr.T("Downbender was updated");
             // Closing the window may only hide it in the tray: the update installs when Downbender quits.
-            help = $"Downbender {app!.ReadyVersion} installs when you restart, or when you quit Downbender.";
+            help = Tr.T("Downbender {0} installs when you restart, or when you quit Downbender.", app!.ReadyVersion);
         }
-        else if (available) UpdateText.Text = $"Downbender v{app!.AvailableVersion} is available";
+        else if (available) UpdateText.Text = Tr.T("Downbender v{0} is available", app!.AvailableVersion);
         ToolTip.SetTip(RestartButton, help);
         AutomationProperties.SetHelpText(UpdateBar, help);
         AutomationProperties.SetHelpText(RestartButton, help);
@@ -892,10 +904,10 @@ public partial class MainWindow : Window, IQueueSurface
     /// </summary>
     internal static string EngineUpdateMessage(EngineUpdateResult result) => result.Status switch
     {
-        EngineUpdateStatus.Updated => $"yt-dlp is now version {result.ActiveVersion ?? result.LatestVersion}. New downloads use it.",
-        EngineUpdateStatus.UpToDate => $"yt-dlp {result.ActiveVersion} is the latest version.",
-        _ => $"yt-dlp was not updated. {result.Error} " + (result.ActiveVersion is string current
-            ? $"Downloads keep using version {current}." : "Downloads keep using the current version.")
+        EngineUpdateStatus.Updated => Tr.T("yt-dlp is now version {0}. New downloads use it.", result.ActiveVersion ?? result.LatestVersion),
+        EngineUpdateStatus.UpToDate => Tr.T("yt-dlp {0} is the latest version.", result.ActiveVersion),
+        _ => Tr.T("yt-dlp was not updated. {0} {1}", result.Error, result.ActiveVersion is string current
+            ? Tr.T("Downloads keep using version {0}.", current) : Tr.T("Downloads keep using the current version."))
     };
 
     // Shown in the notice and, while it is open, in Settings beside "Update yt-dlp".
@@ -909,11 +921,11 @@ public partial class MainWindow : Window, IQueueSurface
     {
         if (engineUpdates is not { } engine || updatingEngine || closing) return;
         updatingEngine = true;
-        ReportEngine("Checking for a newer yt-dlp…", busy: true);
+        ReportEngine(Tr.T("Checking for a newer yt-dlp…"), busy: true);
         var progress = new Progress<double?>(fraction =>
         {
             if (updatingEngine && !closing)
-                ReportEngine(fraction is double value ? $"Downloading yt-dlp…  {(int)(value * 100)}%" : "Downloading yt-dlp…", busy: true);
+                ReportEngine(fraction is double value ? Tr.T("Downloading yt-dlp…  {0}%", (int)(value * 100)) : Tr.T("Downloading yt-dlp…"), busy: true);
         });
         EngineUpdateResult result;
         // Off the UI thread: unpacking and verifying the new yt-dlp takes a moment.
@@ -931,14 +943,14 @@ public partial class MainWindow : Window, IQueueSurface
     internal async Task CheckAppAsync()
     {
         if (appUpdates is not { IsInstalled: true } app || checkingApp || closing) return;
-        const string busy = "Downbender is already checking for updates.";
+        string busy = Tr.T("Downbender is already checking for updates.");
         if (app.State is AppUpdater.Phase.Checking or AppUpdater.Phase.Downloading)
         {
             ShowNotice(busy);
             return;
         }
         checkingApp = true;
-        const string checking = "Checking for Downbender updates…";
+        string checking = Tr.T("Checking for Downbender updates…");
         ShowNotice(checking);
         // As macOS "Check for updates": the found version downloads only with automatic updates on.
         bool download = preferences.AutoUpdate, ready;
@@ -957,9 +969,9 @@ public partial class MainWindow : Window, IQueueSurface
         }
         ShowNotice(app.State switch
         {
-            AppUpdater.Phase.Failed => "Couldn't check for Downbender updates. " + app.Error,
+            AppUpdater.Phase.Failed => Tr.T("Couldn't check for Downbender updates.") + " " + app.Error,
             AppUpdater.Phase.Checking or AppUpdater.Phase.Downloading => busy,
-            _ => $"Downbender {app.CurrentVersion} is up to date."
+            _ => Tr.T("Downbender {0} is up to date.", app.CurrentVersion)
         });
     }
 
@@ -971,12 +983,14 @@ public partial class MainWindow : Window, IQueueSurface
         int running = session.Jobs.Count(j => j.IsActive || j.State == TransferState.Queued);
         if (running > 0)
         {
-            string downloads = running == 1 ? "1 download" : $"{running} downloads";
-            string restart = $"Restart (pauses {downloads})";
+            string downloads = running == 1 ? Tr.T("1 download") : Tr.T("{0} downloads", running);
+            string restart = Tr.T("Restart (pauses {0})", downloads);
             // As in "Cancel all", Enter keeps things as they are.
-            if (await Modal(() => Prompts.Ask(this, "Restart to finish updating?",
-                    $"{downloads} {(running == 1 ? "is" : "are")} still in progress and will be paused before Downbender restarts. Resume them after the restart.",
-                    0, "Not now", restart)) != restart)
+            if (await Modal(() => Prompts.Ask(this, Tr.T("Restart to finish updating?"),
+                    running == 1
+                        ? Tr.T("1 download is still in progress and will be paused before Downbender restarts. Resume them after the restart.")
+                        : Tr.T("{0} downloads are still in progress and will be paused before Downbender restarts. Resume them after the restart.", running),
+                    0, Tr.T("Not now"), restart)) != restart)
                 return;
         }
         if (closing) return;
@@ -1004,7 +1018,7 @@ public partial class MainWindow : Window, IQueueSurface
         finally { checkingApp = false; }
         if (closing) return;
         RefreshUpdates();
-        if (!ready && app.State == AppUpdater.Phase.Failed) ShowNotice("Couldn't download the Downbender update. " + app.Error);
+        if (!ready && app.State == AppUpdater.Phase.Failed) ShowNotice(Tr.T("Couldn't download the Downbender update.") + " " + app.Error);
     }
 
     private async void UpdateNowClicked(object? sender, RoutedEventArgs e)

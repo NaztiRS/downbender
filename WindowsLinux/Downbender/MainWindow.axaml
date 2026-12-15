@@ -2,9 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="using:Downbender.Core"
         xmlns:local="using:Downbender"
-        x:Class="Downbender.MainWindow" Title="Downbender" Width="990" Height="650"
+        xmlns:l="using:Downbender"
+        x:Class="Downbender.MainWindow" Width="990" Height="650"
         MinWidth="560" MinHeight="420" WindowStartupLocation="CenterScreen" DragDrop.AllowDrop="True"
-        Background="{StaticResource Canvas}">
+        Background="{StaticResource Canvas}" Title="Downbender"> <!-- i18n: keep (the brand) -->
   <!-- The macOS main window (RootView, URLBar, QueueList, QueueRow): sizes are the macOS points scaled
        for Segoe UI and Consolas, which draw smaller than SF Pro and SF Mono at the same size. -->
   <Window.Resources>
@@ -515,35 +516,35 @@
       <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <!-- Settings, also Ctrl+, -->
         <Button Grid.ColumnSpan="2" x:Name="SettingsButton" Classes="gear" HorizontalAlignment="Right" Margin="0,8,0,4"
-                Click="SettingsClicked" ToolTip.Tip="Settings (Ctrl+,)" AutomationProperties.Name="Settings">
+                Click="SettingsClicked" ToolTip.Tip="{l:Tr 'Settings (Ctrl+,)'}" AutomationProperties.Name="{l:Tr Settings}">
           <PathIcon Width="18" Height="18" Data="{x:Static local:Glyphs.Gear}"/>
         </Button>
         <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Margin="0,0,0,8" AutomationProperties.AccessibilityView="Raw">
-          <TextBlock Classes="cap" Text="ADD_RESOURCE"/>
-          <TextBlock Grid.Column="1" Classes="cap" Text="PASTE URL · PRESS ENTER"/>
+          <TextBlock Classes="cap" Text="{l:Tr ADD_RESOURCE}"/>
+          <TextBlock Grid.Column="1" Classes="cap" Text="{l:Tr 'PASTE URL · PRESS ENTER'}"/>
         </Grid>
         <Border Grid.Row="2" x:Name="Field" Classes="field">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
             <PathIcon Width="14" Height="14" Foreground="{StaticResource Cyan}" VerticalAlignment="Center"
                       Data="{x:Static local:Glyphs.Link}"/>
-            <TextBox Grid.Column="1" x:Name="Address" Classes="bare" AutomationProperties.Name="Download links" AcceptsReturn="True"
+            <TextBox Grid.Column="1" x:Name="Address" Classes="bare" AutomationProperties.Name="{l:Tr 'Download links'}" AcceptsReturn="True"
                      FontFamily="{StaticResource Mono}" FontSize="14" VerticalContentAlignment="Center" MaxHeight="90"
                      TextChanged="AddressChanged"/>
-            <TextBlock Grid.Column="1" Text="Paste a link…" IsHitTestVisible="False" VerticalAlignment="Center"
+            <TextBlock Grid.Column="1" Text="{l:Tr 'Paste a link…'}" IsHitTestVisible="False" VerticalAlignment="Center"
                        IsVisible="{Binding #Address.Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                        FontFamily="{StaticResource Mono}" FontSize="14" Foreground="{StaticResource Muted}"/>
             <Button Grid.Column="2" x:Name="ClearLink" Classes="ghost tertiary" Padding="8" VerticalAlignment="Center"
                     IsVisible="{Binding #Address.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    Click="ClearLinkClicked" ToolTip.Tip="Clear link" AutomationProperties.Name="Clear link">
+                    Click="ClearLinkClicked" ToolTip.Tip="{l:Tr 'Clear link'}" AutomationProperties.Name="{l:Tr 'Clear link'}">
               <PathIcon Width="10" Height="10" Data="{x:Static local:Glyphs.Close}"/>
             </Button>
           </Grid>
         </Border>
         <Button Grid.Row="2" Grid.Column="1" x:Name="Execute" Classes="wave" IsEnabled="False" Click="ExecuteClicked"
-                AutomationProperties.Name="Execute" Height="38" VerticalAlignment="Bottom">
+                AutomationProperties.Name="{l:Tr Execute}" Height="38" VerticalAlignment="Bottom">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <PathIcon Width="13" Height="13" Data="{x:Static local:Glyphs.ArrowDown}"/>
-            <TextBlock Text="EXECUTE" LetterSpacing="0.6"/>
+            <TextBlock Text="{l:Tr EXECUTE}" LetterSpacing="0.6"/>
           </StackPanel>
         </Button>
       </Grid>
@@ -558,14 +559,14 @@
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
           <!-- Live region: screen readers announce new text without moving the focus. -->
           <TextBlock x:Name="UpdateText" Classes="banner" AutomationProperties.LiveSetting="Polite"/>
-          <TextBlock x:Name="UpdateDetail" Classes="banner" Foreground="{StaticResource Muted}" Text="Restart when you're ready."/>
+          <TextBlock x:Name="UpdateDetail" Classes="banner" Foreground="{StaticResource Muted}"/>
         </StackPanel>
-        <Button Grid.Column="2" x:Name="RestartButton" Classes="ghost tint" Content="RESTART" Click="RestartClicked"
+        <Button Grid.Column="2" x:Name="RestartButton" Classes="ghost tint" Content="{l:Tr RESTART}" Click="RestartClicked"
                 FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0"
-                AutomationProperties.Name="Restart to update"/>
-        <Button Grid.Column="2" x:Name="UpdateNowButton" Classes="ghost tint" Content="UPDATE" Click="UpdateNowClicked"
+                AutomationProperties.Name="{l:Tr 'Restart to update'}"/>
+        <Button Grid.Column="2" x:Name="UpdateNowButton" Classes="ghost tint" Content="{l:Tr UPDATE}" Click="UpdateNowClicked"
                 FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0"
-                AutomationProperties.Name="Update Downbender"/>
+                AutomationProperties.Name="{l:Tr 'Update Downbender'}"/>
         <StackPanel Grid.Column="4" x:Name="UpdateProgressPanel" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
           <ProgressBar x:Name="UpdateProgress" Width="120" Minimum="0" Maximum="100" Height="4" MinHeight="4" CornerRadius="2"
                        VerticalAlignment="Center" Foreground="{StaticResource Cyan}" Background="{StaticResource Line}"/>
@@ -573,7 +574,7 @@
                      Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
         </StackPanel>
         <Button Grid.Column="5" x:Name="LaterButton" Classes="ghost tertiary" Padding="4" VerticalAlignment="Center" Click="LaterClicked"
-                ToolTip.Tip="Hide" AutomationProperties.Name="Hide the update message">
+                ToolTip.Tip="{l:Tr Hide}" AutomationProperties.Name="{l:Tr 'Hide the update message'}">
           <PathIcon Width="15" Height="15" Data="{x:Static local:Glyphs.XmarkCircle}"/>
         </Button>
       </Grid>
@@ -614,10 +615,10 @@
           </Image>
         </Panel>
         <StackPanel Spacing="6" HorizontalAlignment="Center">
-          <TextBlock Text="QUEUE_EMPTY" FontFamily="{StaticResource Mono}" FontSize="11" LetterSpacing="1"
+          <TextBlock Text="{l:Tr QUEUE_EMPTY}" FontFamily="{StaticResource Mono}" FontSize="11" LetterSpacing="1"
                      Foreground="{StaticResource Cyan}" HorizontalAlignment="Center"/>
-          <TextBlock Text="Nothing here yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-          <TextBlock Text="Paste a video link to download it." FontSize="14" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+          <TextBlock Text="{l:Tr 'Nothing here yet'}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock Text="{l:Tr 'Paste a video link to download it.'}" FontSize="14" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
         </StackPanel>
       </StackPanel>
 
@@ -626,7 +627,7 @@
         <Border x:Name="Rail" Width="170" Background="{StaticResource Canvas}" Padding="16,18">
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
-              <TextBlock Classes="cap" Text="OUTPUT" HorizontalAlignment="Left"/>
+              <TextBlock Classes="cap" Text="{l:Tr OUTPUT}" HorizontalAlignment="Left"/>
               <Button x:Name="FolderButton" Classes="ghost" Margin="0,7,0,0" HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Left" Click="FolderClicked">
                 <TextBlock x:Name="FolderName" Foreground="{StaticResource Cyan}" FontFamily="{StaticResource Mono}" FontSize="12"
@@ -635,53 +636,53 @@
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
-                <TextBlock Classes="cap" Text="TRANSFER STATE" HorizontalAlignment="Left"/>
+                <TextBlock Classes="cap" Text="{l:Tr 'TRANSFER STATE'}" HorizontalAlignment="Left"/>
                 <TextBlock x:Name="Total" Margin="0,14,0,0" FontFamily="{StaticResource LightMono}" FontSize="54" FontWeight="Light"/>
                 <TextBlock x:Name="TotalLabel" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource Muted}"/>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,24,0,0" MinHeight="16">
-                  <TextBlock Classes="cap" Text="FILTERS"/>
-                  <Button Grid.Column="1" x:Name="ResetFilters" Classes="ghost tint" Content="RESET" IsVisible="False"
+                  <TextBlock Classes="cap" Text="{l:Tr FILTERS}"/>
+                  <Button Grid.Column="1" x:Name="ResetFilters" Classes="ghost tint" Content="{l:Tr RESET}" IsVisible="False"
                           FontFamily="{StaticResource Mono}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
-                          Click="ResetFiltersClicked" AutomationProperties.Name="Clear queue filters"/>
+                          Click="ResetFiltersClicked" AutomationProperties.Name="{l:Tr 'Clear queue filters'}"/>
                 </Grid>
                 <StackPanel x:Name="Filters" Margin="0,7,0,0">
                   <ToggleButton x:Name="ActiveFilter" Classes="filter active" Tag="{x:Static core:QueueFilter.Active}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show running and waiting downloads"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show running and waiting downloads'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <Grid ColumnDefinitions="10,*,Auto" ColumnSpacing="6">
                       <Ellipse/>
                       <PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/>
-                      <TextBlock Grid.Column="1" Classes="label" Text="ACTIVE"/>
+                      <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr ACTIVE}"/>
                       <TextBlock Grid.Column="2" Classes="value" x:Name="ActiveCount"/>
                     </Grid>
                   </ToggleButton>
                   <ToggleButton x:Name="PausedFilter" Classes="filter paused" Tag="{x:Static core:QueueFilter.Paused}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show paused downloads"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show paused downloads'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <Grid ColumnDefinitions="10,*,Auto" ColumnSpacing="6">
                       <Ellipse/>
                       <PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/>
-                      <TextBlock Grid.Column="1" Classes="label" Text="PAUSED"/>
+                      <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr PAUSED}"/>
                       <TextBlock Grid.Column="2" Classes="value" x:Name="PausedCount"/>
                     </Grid>
                   </ToggleButton>
                   <ToggleButton x:Name="CompleteFilter" Classes="filter complete" Tag="{x:Static core:QueueFilter.Complete}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show finished downloads"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show finished downloads'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <Grid ColumnDefinitions="10,*,Auto" ColumnSpacing="6">
                       <Ellipse/>
                       <PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/>
-                      <TextBlock Grid.Column="1" Classes="label" Text="COMPLETE"/>
+                      <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr COMPLETE}"/>
                       <TextBlock Grid.Column="2" Classes="value" x:Name="CompleteCount"/>
                     </Grid>
                   </ToggleButton>
                   <ToggleButton x:Name="FailedFilter" Classes="filter failed" Tag="{x:Static core:QueueFilter.Failed}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show failed downloads and links"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show failed downloads and links'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <Grid ColumnDefinitions="10,*,Auto" ColumnSpacing="6">
                       <Ellipse/>
                       <PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/>
-                      <TextBlock Grid.Column="1" Classes="label" Text="FAILED"/>
+                      <TextBlock Grid.Column="1" Classes="label" Text="{l:Tr FAILED}"/>
                       <TextBlock Grid.Column="2" Classes="value" x:Name="FailedCount"/>
                     </Grid>
                   </ToggleButton>
@@ -698,42 +699,42 @@
                   BorderThickness="0,0,0,1" Padding="16,9" IsVisible="False">
             <StackPanel Spacing="7">
               <Grid ColumnDefinitions="*,Auto" MinHeight="16">
-                <TextBlock Classes="cap" Text="FILTERS"/>
-                <Button Grid.Column="1" x:Name="ResetFiltersCompact" Classes="ghost tint" Content="RESET" IsVisible="False"
+                <TextBlock Classes="cap" Text="{l:Tr FILTERS}"/>
+                <Button Grid.Column="1" x:Name="ResetFiltersCompact" Classes="ghost tint" Content="{l:Tr RESET}" IsVisible="False"
                         FontFamily="{StaticResource Mono}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
-                        Click="ResetFiltersClicked" AutomationProperties.Name="Clear queue filters"/>
+                        Click="ResetFiltersClicked" AutomationProperties.Name="{l:Tr 'Clear queue filters'}"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <TextBlock x:Name="CompactTotal" FontFamily="{StaticResource Mono}" FontSize="11" LetterSpacing="0.5"
                            VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                   <ToggleButton x:Name="ActiveChip" Classes="chip active" Tag="{x:Static core:QueueFilter.Active}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show running and waiting downloads"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show running and waiting downloads'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <Panel Width="10"><Ellipse/><PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/></Panel>
                       <TextBlock x:Name="ActiveChipText"/>
                     </StackPanel>
                   </ToggleButton>
                   <ToggleButton x:Name="PausedChip" Classes="chip paused" Tag="{x:Static core:QueueFilter.Paused}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show paused downloads"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show paused downloads'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <Panel Width="10"><Ellipse/><PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/></Panel>
                       <TextBlock x:Name="PausedChipText"/>
                     </StackPanel>
                   </ToggleButton>
                   <ToggleButton x:Name="CompleteChip" Classes="chip complete" Tag="{x:Static core:QueueFilter.Complete}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show finished downloads"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show finished downloads'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <Panel Width="10"><Ellipse/><PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/></Panel>
                       <TextBlock x:Name="CompleteChipText"/>
                     </StackPanel>
                   </ToggleButton>
                   <ToggleButton x:Name="FailedChip" Classes="chip failed" Tag="{x:Static core:QueueFilter.Failed}"
-                                IsCheckedChanged="FilterChanged" ToolTip.Tip="Show failed downloads and links"
-                                AutomationProperties.HelpText="Toggle this queue filter">
+                                IsCheckedChanged="FilterChanged" ToolTip.Tip="{l:Tr 'Show failed downloads and links'}"
+                                AutomationProperties.HelpText="{l:Tr 'Toggle this queue filter'}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <Panel Width="10"><Ellipse/><PathIcon Data="{x:Static local:Glyphs.CheckCircle}"/></Panel>
                       <TextBlock x:Name="FailedChipText"/>
@@ -750,46 +751,46 @@
             <StackPanel Spacing="8">
               <StackPanel x:Name="BatchLine" Orientation="Horizontal" Spacing="16">
                 <Button x:Name="PauseAll" Classes="ghost" Foreground="{StaticResource Ink}" Click="PauseClicked"
-                        AutomationProperties.Name="Pause all downloads">
+                        AutomationProperties.Name="{l:Tr 'Pause all downloads'}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Width="14" Height="14" Data="{x:Static local:Glyphs.PauseCircle}"/>
-                    <TextBlock Text="Pause all" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{l:Tr 'Pause all'}" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold"/>
                   </StackPanel>
                 </Button>
                 <Button x:Name="ResumeAll" Classes="ghost" Foreground="{StaticResource Ink}" Click="ResumeClicked"
-                        AutomationProperties.Name="Resume all downloads">
+                        AutomationProperties.Name="{l:Tr 'Resume all downloads'}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Width="14" Height="14" Data="{x:Static local:Glyphs.PlayCircle}"/>
-                    <TextBlock Text="Resume all" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{l:Tr 'Resume all'}" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold"/>
                   </StackPanel>
                 </Button>
-                <Button x:Name="CancelAll" Classes="ghost danger" Click="CancelClicked" AutomationProperties.Name="Cancel all downloads">
+                <Button x:Name="CancelAll" Classes="ghost danger" Click="CancelClicked" AutomationProperties.Name="{l:Tr 'Cancel all downloads'}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Width="14" Height="14" Data="{x:Static local:Glyphs.XmarkCircle}"/>
-                    <TextBlock Text="Cancel all…" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{l:Tr 'Cancel all…'}" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold"/>
                   </StackPanel>
                 </Button>
               </StackPanel>
               <StackPanel x:Name="CleanupLine" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                 <Button x:Name="RetryStable" Classes="batch cyan" Click="RetryStableClicked" IsVisible="False"
-                        AutomationProperties.Name="Retry failed · Stable">
+                        AutomationProperties.Name="{l:Tr 'Retry failed · Stable'}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Data="{x:Static local:Glyphs.Retry}"/>
-                    <TextBlock Text="Retry failed · Stable"/>
+                    <TextBlock Text="{l:Tr 'Retry failed · Stable'}"/>
                   </StackPanel>
                 </Button>
                 <Button x:Name="RetryNightly" Classes="batch nightly" Click="RetryNightlyClicked" IsVisible="False"
-                        AutomationProperties.Name="Retry failed · Nightly">
+                        AutomationProperties.Name="{l:Tr 'Retry failed · Nightly'}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Data="{x:Static local:Glyphs.Sparkles}"/>
-                    <TextBlock Text="Retry failed · Nightly"/>
+                    <TextBlock Text="{l:Tr 'Retry failed · Nightly'}"/>
                   </StackPanel>
                 </Button>
-                <Button x:Name="Clear" Classes="batch warning" Click="ClearClicked" AutomationProperties.Name="Clear finished"
-                        ToolTip.Tip="Remove finished, failed and cancelled downloads from the list; downloaded files are kept">
+                <Button x:Name="Clear" Classes="batch warning" Click="ClearClicked" AutomationProperties.Name="{l:Tr 'Clear finished'}"
+                        ToolTip.Tip="{l:Tr 'Remove finished, failed and cancelled downloads from the list; downloaded files are kept'}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Data="{x:Static local:Glyphs.Trash}"/>
-                    <TextBlock Text="Clear finished"/>
+                    <TextBlock Text="{l:Tr 'Clear finished'}"/>
                   </StackPanel>
                 </Button>
               </StackPanel>
@@ -799,13 +800,13 @@
           <Border Grid.Row="2" Background="{StaticResource Canvas}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"
                   Padding="16,9" AutomationProperties.AccessibilityView="Raw">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="cap" Text="ITEM / STATUS / TRANSFER"/>
-              <TextBlock Grid.Column="1" Classes="cap" Text="ACTIONS"/>
+              <TextBlock Classes="cap" Text="{l:Tr 'ITEM / STATUS / TRANSFER'}"/>
+              <TextBlock Grid.Column="1" Classes="cap" Text="{l:Tr ACTIONS}"/>
             </Grid>
           </Border>
 
           <ListBox x:Name="Rows" Grid.Row="3" Background="Transparent" Padding="0,5" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   AutomationProperties.Name="Downloads" DragDrop.AllowDrop="True">
+                   AutomationProperties.Name="{l:Tr Downloads}" DragDrop.AllowDrop="True">
             <ListBox.Styles>
               <Style Selector="ListBoxItem" x:DataType="core:Download">
                 <!-- Screen readers announce each row by its title and state. -->
@@ -878,8 +879,8 @@
                           </AutomationProperties.Name>
                           <PathIcon Data="{Binding ActionLabel, Converter={x:Static local:Glyphs.ForAction}}"/>
                         </Button>
-                        <Button Classes="box tertiary" IsVisible="{Binding CanCancel}" Click="JobCancel" ToolTip.Tip="Cancel"
-                                AutomationProperties.Name="{Binding Title, StringFormat='Cancel: {0}'}">
+                        <Button Classes="box tertiary" IsVisible="{Binding CanCancel}" Click="JobCancel" ToolTip.Tip="{l:Tr Cancel}"
+                                AutomationProperties.Name="{Binding Title, Converter={x:Static local:MainWindow.CancelName}}">
                           <PathIcon Data="{x:Static local:Glyphs.XmarkCircle}"/>
                         </Button>
                         <!-- macOS sparkles button: retry a broken extractor with the other yt-dlp engine. -->
@@ -894,12 +895,12 @@
                           <PathIcon Data="{Binding RecoveryLabel, Converter={x:Static local:Glyphs.ForRecovery}}"/>
                         </Button>
                         <Button Classes="ghost info secondary" Padding="3" IsVisible="{Binding IsFailed}" Click="JobDiagnostics"
-                                ToolTip.Tip="Show error diagnostics"
-                                AutomationProperties.Name="{Binding Title, StringFormat='Show error diagnostics: {0}'}">
+                                ToolTip.Tip="{l:Tr 'Show error diagnostics'}"
+                                AutomationProperties.Name="{Binding Title, Converter={x:Static local:MainWindow.DiagnosticsName}}">
                           <PathIcon Data="{x:Static local:Glyphs.InfoCircle}"/>
                         </Button>
                         <Button Classes="box tertiary" IsVisible="{Binding Settled}" IsEnabled="{Binding !Stopping}" Click="JobRemove"
-                                ToolTip.Tip="Remove from list" AutomationProperties.Name="{Binding Title, StringFormat='Remove: {0}'}">
+                                ToolTip.Tip="{l:Tr 'Remove from list'}" AutomationProperties.Name="{Binding Title, Converter={x:Static local:MainWindow.RemoveName}}">
                           <PathIcon Data="{x:Static local:Glyphs.XmarkCircle}"/>
                         </Button>
                       </StackPanel>
@@ -915,9 +916,9 @@
                       Margin="0,0,0,40" IsVisible="False">
             <PathIcon Width="26" Height="26" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
                       Data="{x:Static local:Glyphs.FilterCircle}"/>
-            <TextBlock Text="No items match these filters" FontFamily="{StaticResource Mono}" FontSize="13" FontWeight="SemiBold"
+            <TextBlock Text="{l:Tr 'No items match these filters'}" FontFamily="{StaticResource Mono}" FontSize="13" FontWeight="SemiBold"
                        HorizontalAlignment="Center"/>
-            <Button x:Name="ResetFiltersEmpty" Classes="ghost tint" Content="Reset filters" HorizontalAlignment="Center"
+            <Button x:Name="ResetFiltersEmpty" Classes="ghost tint" Content="{l:Tr 'Reset filters'}" HorizontalAlignment="Center"
                     FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="SemiBold" Click="ResetFiltersClicked"/>
           </StackPanel>
         </Grid>
@@ -934,7 +935,7 @@
           <Button x:Name="NoticeAction" Classes="ghost tint" FontFamily="{StaticResource Mono}" FontSize="12" FontWeight="Bold"
                   Click="NoticeActionClicked" IsVisible="False"/>
           <Button x:Name="Dismiss" Classes="ghost" Foreground="{StaticResource Muted}" FontFamily="{StaticResource Mono}" FontSize="12"
-                  FontWeight="Bold" Content="Dismiss" Click="DismissClicked"/>
+                  FontWeight="Bold" Content="{l:Tr Dismiss}" Click="DismissClicked"/>
         </StackPanel>
         <!-- Live region: screen readers announce new text without moving the focus. -->
         <TextBlock x:Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"

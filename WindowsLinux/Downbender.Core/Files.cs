@@ -12,7 +12,7 @@ public static class Links
 
     public static Uri Parse(string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && IsWeb(uri)
-            ? uri : throw new ArgumentException("Paste an HTTP or HTTPS link without embedded credentials.");
+            ? uri : throw new ArgumentException(Tr.T("Paste an HTTP or HTTPS link without embedded credentials."));
 
     /// <summary>
     /// The web links in pasted or dropped text, in order and without repeats; other words are
@@ -71,7 +71,7 @@ public static class Files
         if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(source)), Path.GetFullPath(job.Staging),
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
             || !File.Exists(source) || File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException("The download did not produce an output file.");
+            throw new IOException(Tr.T("The download did not produce an output file."));
 
         if (OperatingSystem.IsWindows()) MarkFromInternet(source);
 
@@ -210,7 +210,7 @@ public sealed class TransferEngine(DirectClient direct, MediaClient media) : ITr
         {
             var directory = Directory.CreateDirectory(job.Staging);
             if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("The temporary directory cannot be a link.");
+                throw new IOException(Tr.T("The temporary directory cannot be a link."));
             string path = job.Format.Kind == Output.File
                 ? await direct.DownloadAsync(job, progress, token)
                 : await media.DownloadAsync(job, progress, token);

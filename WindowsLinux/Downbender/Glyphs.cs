@@ -1,5 +1,6 @@
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using Downbender.Core;
 
 namespace Downbender;
 
@@ -81,16 +82,17 @@ internal static class Glyphs
     public static readonly IValueConverter ForItem = new FuncValueConverter<Core.Download?, Geometry>(job =>
         job == null || job.IsMedia && !Core.FormatLabels.IsAudio(job.Format) ? Film : job.IsMedia ? MusicNote : Document);
 
-    /// <summary>The row's main button (Download.ActionLabel): pause, resume, retry or show the file.</summary>
-    public static readonly IValueConverter ForAction = new FuncValueConverter<string?, Geometry>(label => label switch
-    {
-        "Resume" => PlayCircle,
-        "Retry" or "Retry analysis" => RetryCircle,
-        "Show file" => FolderCircle,
-        _ => PauseCircle
-    });
+    /// <summary>
+    /// The row's main button (Download.ActionLabel): pause, resume, retry or show the file. The label
+    /// is in the language Downbender shows, so it is compared with the translated texts.
+    /// </summary>
+    public static readonly IValueConverter ForAction = new FuncValueConverter<string?, Geometry>(label =>
+        label == Tr.T("Resume") ? PlayCircle
+        : label == Tr.T("Retry") || label == Tr.T("Retry analysis") ? RetryCircle
+        : label == Tr.T("Show file") ? FolderCircle
+        : PauseCircle);
 
     /// <summary>The engine recovery button (Download.RecoveryLabel): sparkles for the latest fixes, a U-turn back to stable.</summary>
     public static readonly IValueConverter ForRecovery = new FuncValueConverter<string?, Geometry>(label =>
-        label == "Retry with stable" ? UturnCircle : Sparkles);
+        label == Tr.T("Retry with stable") ? UturnCircle : Sparkles);
 }

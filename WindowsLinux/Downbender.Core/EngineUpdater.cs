@@ -284,12 +284,12 @@ public sealed class EngineUpdater
         IProgress<double?>? progress, CancellationToken token, string prefix = "")
     {
         var asset = SelectAsset(release.Assets.Keys, architecture, platform)
-            ?? throw new EngineUpdateException($"yt-dlp {latest} has no {platform} build for {architecture}.");
+            ?? throw new EngineUpdateException(Tr.T("yt-dlp {0} has no {1} build for {2}.", latest, platform, architecture));
         string sums = await GetTextAsync(AssetUrl(downloadBase, latest, ChecksumsName), api: false, token);
         string expected = ParseSha256Sums(sums, asset.Name)
-            ?? throw new EngineUpdateException($"The official checksum list doesn't contain {asset.Name}.");
+            ?? throw new EngineUpdateException(Tr.T("The official checksum list doesn't contain {0}.", asset.Name));
         if (release.Assets[asset.Name] is { } digest && digest != expected)
-            throw new EngineUpdateException("GitHub and the official checksum list disagree about the yt-dlp download.");
+            throw new EngineUpdateException(Tr.T("GitHub and the official checksum list disagree about the yt-dlp download."));
 
         Directory.CreateDirectory(Root);
         string staging = Path.Combine(Root, "staging-" + Guid.NewGuid().ToString("N")[..8]);
@@ -299,13 +299,13 @@ public sealed class EngineUpdater
         {
             string download = Path.Combine(staging, asset.Name);
             if (await DownloadAsync(AssetUrl(downloadBase, latest, asset.Name), download, progress, token) != expected)
-                throw new EngineUpdateException("The downloaded yt-dlp failed its integrity check.");
+                throw new EngineUpdateException(Tr.T("The downloaded yt-dlp failed its integrity check."));
 
             // The new version is unpacked beside the active one; nothing points at it until it is proven.
             Unpack(download, asset, target, platform);
             string reported = await readVersion(Path.Combine(target, executableName), token);
             if (CompareVersions(reported, latest) != 0)
-                throw new EngineUpdateException($"The downloaded yt-dlp reported version {Clip(reported)} instead of {latest}.");
+                throw new EngineUpdateException(Tr.T("The downloaded yt-dlp reported version {0} instead of {1}.", Clip(reported), latest));
             return (staging, target);
         }
         catch
@@ -461,8 +461,8 @@ public sealed class EngineUpdater
     {
         if (response.StatusCode == HttpStatusCode.OK) return;
         throw new EngineUpdateException(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests
-            ? "GitHub is limiting requests from this network. Try again later."
-            : $"GitHub returned HTTP {(int)response.StatusCode}.");
+            ? Tr.T("GitHub is limiting requests from this network. Try again later.")
+            : Tr.T("GitHub returned HTTP {0}.", (int)response.StatusCode));
     }
 
     private async Task<string> GetTextAsync(Uri url, bool api, CancellationToken token)
@@ -473,7 +473,7 @@ public sealed class EngineUpdater
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
         EnsureSuccess(response);
         if (response.Content.Headers.ContentLength > MaxTextBytes)
-            throw new EngineUpdateException("GitHub sent an unexpectedly large response.");
+            throw new EngineUpdateException(Tr.T("GitHub sent an unexpectedly large response."));
         return await response.Content.ReadAsStringAsync(limit.Token);
     }
 
@@ -486,7 +486,7 @@ public sealed class EngineUpdater
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token);
         EnsureSuccess(response);
         long total = response.Content.Headers.ContentLength ?? -1;
-        if (total > MaxDownloadBytes) throw new EngineUpdateException("The yt-dlp download is unexpectedly large.");
+        if (total > MaxDownloadBytes) throw new EngineUpdateException(Tr.T("The yt-dlp download is unexpectedly large."));
 
         await using var source = await response.Content.ReadAsStreamAsync(stall.Token);
         await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
@@ -501,7 +501,7 @@ public sealed class EngineUpdater
             int read = await source.ReadAsync(buffer, stall.Token);
             if (read == 0) break;
             received += read;
-            if (received > MaxDownloadBytes) throw new EngineUpdateException("The yt-dlp download is unexpectedly large.");
+            if (received > MaxDownloadBytes) throw new EngineUpdateException(Tr.T("The yt-dlp download is unexpectedly large."));
             hash.AppendData(buffer, 0, read);
             await output.WriteAsync(buffer.AsMemory(0, read), stall.Token);
             if (total > 0 && (int)(received * 100 / total) is var percent && percent != lastPercent)
@@ -512,7 +512,7 @@ public sealed class EngineUpdater
         }
         await output.FlushAsync(stall.Token);
         if (total >= 0 && received != total)
-            throw new EngineUpdateException("The yt-dlp download ended early.");
+            throw new EngineUpdateException(Tr.T("The yt-dlp download ended early."));
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
@@ -533,13 +533,13 @@ public sealed class EngineUpdater
             using (var archive = ZipFile.OpenRead(download))
             {
                 if (archive.Entries.Sum(e => e.Length) > MaxExtractedBytes)
-                    throw new EngineUpdateException("The yt-dlp archive is unexpectedly large.");
+                    throw new EngineUpdateException(Tr.T("The yt-dlp archive is unexpectedly large."));
                 // Throws for any entry that would land outside the target folder.
                 archive.ExtractToDirectory(target);
             }
             string inside = platform == DesktopSystem.Linux ? Path.Combine(target, Path.GetFileNameWithoutExtension(asset.Name)) : executable;
             if (!File.Exists(inside))
-                throw new EngineUpdateException($"The yt-dlp archive doesn't contain {Path.GetFileName(inside)}.");
+                throw new EngineUpdateException(Tr.T("The yt-dlp archive doesn't contain {0}.", Path.GetFileName(inside)));
             if (inside != executable) File.Move(inside, executable);
         }
         // Zip archives and downloads may come without the execute bit.
@@ -551,11 +551,11 @@ public sealed class EngineUpdater
     private static string Describe(Exception error) => error switch
     {
         EngineUpdateException => error.Message,
-        HttpRequestException => "Couldn't reach GitHub to update yt-dlp. " + error.Message,
-        OperationCanceledException or TimeoutException => "GitHub or yt-dlp took too long to respond.",
-        JsonException => "GitHub sent an unreadable description of the yt-dlp release.",
-        InvalidDataException => "The yt-dlp archive is damaged. " + error.Message,
-        IOException or UnauthorizedAccessException => "Couldn't install the yt-dlp update. " + error.Message,
+        HttpRequestException => Tr.T("Couldn't reach GitHub to update yt-dlp. {0}", error.Message),
+        OperationCanceledException or TimeoutException => Tr.T("GitHub or yt-dlp took too long to respond."),
+        JsonException => Tr.T("GitHub sent an unreadable description of the yt-dlp release."),
+        InvalidDataException => Tr.T("The yt-dlp archive is damaged. {0}", error.Message),
+        IOException or UnauthorizedAccessException => Tr.T("Couldn't install the yt-dlp update. {0}", error.Message),
         _ => error.Message
     };
 
@@ -692,10 +692,10 @@ public sealed class EngineUpdater
         string tag = release.TryGetProperty("tag_name", out var name) && name.ValueKind == JsonValueKind.String
             ? name.GetString()!.Trim() : "";
         if (ParseVersion(tag) == null)
-            throw new EngineUpdateException($"GitHub reported an unexpected yt-dlp version: {Clip(tag)}");
+            throw new EngineUpdateException(Tr.T("GitHub reported an unexpected yt-dlp version: {0}", Clip(tag)));
         if (release.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True
             || !allowPrerelease && release.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True)
-            throw new EngineUpdateException($"yt-dlp {tag} is not a stable release.");
+            throw new EngineUpdateException(Tr.T("yt-dlp {0} is not a stable release.", tag));
 
         var assets = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (release.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
@@ -723,7 +723,7 @@ public sealed class EngineUpdater
         start.ArgumentList.Add("--ignore-config");
         start.ArgumentList.Add("--version");
         token.ThrowIfCancellationRequested();
-        using var process = Process.Start(start) ?? throw new IOException("Could not start yt-dlp.");
+        using var process = Process.Start(start) ?? throw new IOException(Tr.T("Could not start yt-dlp."));
         var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -737,16 +737,16 @@ public sealed class EngineUpdater
             try { await process.WaitForExitAsync(reap.Token); }
             catch (OperationCanceledException) { }
             token.ThrowIfCancellationRequested();
-            throw new TimeoutException("yt-dlp took too long to report its version.");
+            throw new TimeoutException(Tr.T("yt-dlp took too long to report its version."));
         }
         string stdout = await output, stderr = await errors;
         if (process.ExitCode != 0)
         {
             string message = stderr.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .LastOrDefault() ?? $"yt-dlp exited with code {process.ExitCode}.";
+                .LastOrDefault() ?? Tr.T("yt-dlp exited with code {0}.", process.ExitCode);
             throw new IOException(message[..Math.Min(300, message.Length)]);
         }
         return stdout.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
-            ?? throw new InvalidDataException("yt-dlp did not report a version.");
+            ?? throw new InvalidDataException(Tr.T("yt-dlp did not report a version."));
     }
 }

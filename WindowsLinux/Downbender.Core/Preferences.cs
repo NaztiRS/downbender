@@ -203,26 +203,26 @@ public sealed class Preferences : INotifyPropertyChanged
     /// <summary>Settings label: "Ask every time", "Maximum available", "Up to 2160p (4K)", "Extract MP3"…</summary>
     public static string QualityLabel(string id) => ParseQuality(id) switch
     {
-        null => "Ask every time",
-        { Kind: Output.Video, Height: null } => "Maximum available",
-        { Kind: Output.Video, Height: int h } => "Up to " + HeightLabel(h),
-        { Kind: Output.MP3 } => "Extract MP3",
-        { Kind: Output.M4A } => "Extract M4A",
-        { Kind: Output.Opus } => "Extract Opus",
-        _ => "Ask every time"
+        null => Tr.T("Ask every time"),
+        { Kind: Output.Video, Height: null } => Tr.T("Maximum available"),
+        { Kind: Output.Video, Height: int h } => Tr.T("Up to {0}", HeightLabel(h)),
+        { Kind: Output.MP3 } => Tr.T("Extract MP3"),
+        { Kind: Output.M4A } => Tr.T("Extract M4A"),
+        { Kind: Output.Opus } => Tr.T("Extract Opus"),
+        _ => Tr.T("Ask every time")
     };
 
     /// <summary>The caption under the quality picker, worded as on macOS.</summary>
     public static string QualityDetail(string id) => ParseQuality(id) switch
     {
-        null => "Choose a quality separately for each video.",
+        null => Tr.T("Choose a quality separately for each video."),
         { Kind: Output.Video, Height: null } =>
-            "Downloads the highest resolution available · MP4 through 1080p, MKV above · files can be much larger.",
+            Tr.T("Downloads the highest resolution available · MP4 through 1080p, MKV above · files can be much larger."),
         { Kind: Output.Video, Height: int h } =>
-            $"Uses the closest available resolution at or below {h}p · MP4 through 1080p, MKV above.",
-        { Kind: Output.MP3 } => "Extracts audio as MP3 · works with nearly every player.",
-        { Kind: Output.M4A } => "Extracts audio as M4A · a good fit for most apps and devices.",
-        { Kind: Output.Opus } => "Extracts audio as Opus · efficient modern audio; some older apps may not support it.",
+            Tr.T("Uses the closest available resolution at or below {0}p · MP4 through 1080p, MKV above.", h),
+        { Kind: Output.MP3 } => Tr.T("Extracts audio as MP3 · works with nearly every player."),
+        { Kind: Output.M4A } => Tr.T("Extracts audio as M4A · a good fit for most apps and devices."),
+        { Kind: Output.Opus } => Tr.T("Extracts audio as Opus · efficient modern audio; some older apps may not support it."),
         _ => ""
     };
 

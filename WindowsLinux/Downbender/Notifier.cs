@@ -7,8 +7,8 @@ namespace Downbender;
 
 internal sealed record CompletionNotice(Guid Id, Guid Job, string Title, bool Success, string? FilePath)
 {
-    public string Heading => Success ? "Download complete" : "Download failed";
-    public string ActionTitle => FilePath == null ? "Open Downbender" : "Show in folder";
+    public string Heading => Success ? Tr.T("Download complete") : Tr.T("Download failed");
+    public string ActionTitle => FilePath == null ? Tr.T("Open Downbender") : Tr.T("Show in folder");
 }
 
 /// <summary>What a Windows notification says, and the downbender:// links its click and button open.</summary>
@@ -142,14 +142,15 @@ internal sealed class Notifier(Preferences preferences)
         int complete = batch.Count(n => n.Success), failed = batch.Count - complete;
         string heading = (complete, failed) switch
         {
-            (_, 0) => $"{complete} downloads complete",
-            (0, _) => $"{failed} downloads failed",
-            _ => $"{complete} {(complete == 1 ? "download" : "downloads")} complete · {failed} failed"
+            (_, 0) => Tr.T("{0} downloads complete", complete),
+            (0, _) => Tr.T("{0} downloads failed", failed),
+            _ => complete == 1 ? Tr.T("{0} download complete · {1} failed", complete, failed)
+                : Tr.T("{0} downloads complete · {1} failed", complete, failed)
         };
         const int shown = 3;
-        var lines = batch.Take(shown).Select(n => n.Success ? n.Title : n.Title + " (failed)").ToList();
-        if (batch.Count > shown) lines.Add($"and {batch.Count - shown} more");
-        return new(heading, string.Join("\n", lines), DeepLink.ShowWindow, "Open Downbender", DeepLink.ShowWindow);
+        var lines = batch.Take(shown).Select(n => n.Success ? n.Title : Tr.T("{0} (failed)", n.Title)).ToList();
+        if (batch.Count > shown) lines.Add(Tr.T("and {0} more", batch.Count - shown));
+        return new(heading, string.Join("\n", lines), DeepLink.ShowWindow, Tr.T("Open Downbender"), DeepLink.ShowWindow);
     }
 }
 

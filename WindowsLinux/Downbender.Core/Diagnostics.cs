@@ -27,7 +27,7 @@ public static class Failure
     /// </summary>
     public static string Summary(string? error)
     {
-        if (string.IsNullOrWhiteSpace(error)) return "Unknown error";
+        if (string.IsNullOrWhiteSpace(error)) return Tr.T("Unknown error");
         if (ErrorHints.For(error) is { } hint) return hint.Detail;
         var lines = error.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string line = lines.LastOrDefault(l => l.StartsWith("ERROR", StringComparison.OrdinalIgnoreCase))
@@ -67,7 +67,8 @@ public static class Failure
 /// </summary>
 public static class DiagnosticReport
 {
-    public const string PrivacyNotice = "Full URLs, local paths, and cookie details are removed. Nothing is sent automatically.";
+    /// <summary>Shown next to the report, in the language Downbender uses.</summary>
+    public static string PrivacyNotice => Tr.T("Full URLs, local paths, and cookie details are removed. Nothing is sent automatically.");
     /// <summary>Most error output kept per attempt, as on macOS.</summary>
     public const int AttemptLimit = 12 * 1024;
     private const int ReportLimit = 48 * 1024;

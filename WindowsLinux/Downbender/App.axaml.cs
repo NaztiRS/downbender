@@ -100,6 +100,8 @@ public partial class App : Application
 
     private static Window Open(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        // The messages shown before the settings are read follow the system's language.
+        Tr.Use(Tr.SystemCode);
         string root = RunningCopy.DataFolder;
         FileStream guard;
         try
@@ -110,11 +112,11 @@ public partial class App : Application
         // Main already asked the open window to come forward; it did not answer in time.
         catch (IOException error) when (RunningCopy.IsLocked(error))
         {
-            return Message("Downbender is already open. Switch to its window, or close it and try again.");
+            return Message(Tr.T("Downbender is already open. Switch to its window, or close it and try again."));
         }
         catch (Exception error)
         {
-            return Message($"Downbender cannot use its data folder:\n{root}\n\n{error.Message}");
+            return Message(Tr.T("Downbender cannot use its data folder:\n{0}\n\n{1}", root, error.Message));
         }
         desktop.Exit += (_, _) => guard.Dispose();
         string path = Path.Combine(root, "queue.json");
@@ -137,7 +139,7 @@ public partial class App : Application
         }
         catch (Exception error)
         {
-            return Message($"Downbender cannot read its saved queue:\n{path}\n\n{error.Message}");
+            return Message(Tr.T("Downbender cannot read its saved queue:\n{0}\n\n{1}", path, error.Message));
         }
         // Follows this copy if Downbender moved, like the browser connection.
         if (OperatingSystem.IsWindows())
@@ -169,7 +171,7 @@ public partial class App : Application
 
     private static Window Message(string text) => new()
     {
-        Title = "Downbender", Width = 460, SizeToContent = SizeToContent.Height,
+        Title = "Downbender", Width = 460, SizeToContent = SizeToContent.Height, // i18n: keep
         Content = new TextBlock { Margin = new Thickness(24), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Text = text }
     };
 }

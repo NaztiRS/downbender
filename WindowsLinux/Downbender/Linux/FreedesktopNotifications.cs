@@ -1,4 +1,5 @@
 using Tmds.DBus.Protocol;
+using Downbender.Core;
 
 namespace Downbender;
 
@@ -62,7 +63,7 @@ internal sealed class FreedesktopNotifications : INotificationSink
     internal static string Body(ToastContent content, bool markup) =>
         markup ? content.Body.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;") : content.Body;
 
-    internal static string[] Actions(ToastContent content) => ["default", "Open Downbender", "action", content.ActionTitle];
+    internal static string[] Actions(ToastContent content) => ["default", Tr.T("Open Downbender"), "action", content.ActionTitle];
 
     internal static DeepLink? Target(ToastContent content, string key) => key switch
     {
@@ -155,7 +156,7 @@ internal sealed class FreedesktopNotifications : INotificationSink
         writer.WriteString(Body(content, markup));
         writer.WriteArray(Actions(content));
         // The desktop entry gives the notification Downbender's name and icon in GNOME's list.
-        writer.WriteDictionary(new Dictionary<string, Variant> { ["desktop-entry"] = new("downbender") });
+        writer.WriteDictionary(new Dictionary<string, VariantValue> { ["desktop-entry"] = VariantValue.String("downbender") });
         writer.WriteInt32(-1);
         return writer.CreateMessage();
     }

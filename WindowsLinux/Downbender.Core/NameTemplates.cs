@@ -24,20 +24,23 @@ public static class NameTemplates
         "height", "width", "format_id", "extractor", "extractor_key",
     ];
 
-    /// <summary>The macOS presets, same templates and titles, in the same order.</summary>
-    public static IReadOnlyList<NamePreset> Presets { get; } =
+    /// <summary>
+    /// The macOS presets, same templates and titles, in the same order. Built on each read, so the
+    /// titles are in the language Downbender uses (settings are read before it is chosen).
+    /// </summary>
+    public static IReadOnlyList<NamePreset> Presets =>
     [
-        new("title", "Title", DefaultValue),
-        new("channel-title", "Channel — Title", "%(channel)s — %(title)s.%(ext)s"),
-        new("date-title", "Date — Title", "%(upload_date)s — %(title)s.%(ext)s"),
-        new("title-id", "Title [Identifier]", "%(title)s [%(id)s].%(ext)s"),
+        new("title", Tr.T("Title"), DefaultValue),
+        new("channel-title", Tr.T("Channel — Title"), "%(channel)s — %(title)s.%(ext)s"),
+        new("date-title", Tr.T("Date — Title"), "%(upload_date)s — %(title)s.%(ext)s"),
+        new("title-id", Tr.T("Title [Identifier]"), "%(title)s [%(id)s].%(ext)s"),
     ];
 
-    /// <summary>The sample values used by <see cref="Example"/> (identical to macOS).</summary>
-    public static IReadOnlyDictionary<string, string> Samples { get; } = new Dictionary<string, string>
+    /// <summary>The sample values used by <see cref="Example"/> (identical to macOS), in the language Downbender uses.</summary>
+    public static IReadOnlyDictionary<string, string> Samples => new Dictionary<string, string>
     {
-        ["title"] = "My video", ["id"] = "a1b2c3", ["uploader"] = "Example Creator", ["uploader_id"] = "creator123",
-        ["channel"] = "Example Channel", ["channel_id"] = "UC123", ["upload_date"] = "20260725",
+        ["title"] = Tr.T("My video"), ["id"] = "a1b2c3", ["uploader"] = Tr.T("Example Creator"), ["uploader_id"] = "creator123",
+        ["channel"] = Tr.T("Example Channel"), ["channel_id"] = "UC123", ["upload_date"] = "20260725",
         ["release_date"] = "20260725", ["duration_string"] = "12m34s", ["resolution"] = "1920x1080",
         ["height"] = "1080", ["width"] = "1920", ["format_id"] = "137+140", ["extractor"] = "youtube",
         ["extractor_key"] = "Youtube", ["ext"] = "mp4",
@@ -99,25 +102,25 @@ public static class NameTemplates
     public static string? ValidationMessage(string? value)
     {
         string trimmed = (value ?? "").Trim();
-        if (trimmed.Length == 0) return "Enter a file name template.";
-        if (trimmed.EnumerateRunes().Count() > MaximumLength) return $"Keep the template under {MaximumLength} characters.";
-        if (trimmed[0] == '-') return "The file name cannot begin with “-”.";
+        if (trimmed.Length == 0) return Tr.T("Enter a file name template.");
+        if (trimmed.EnumerateRunes().Count() > MaximumLength) return Tr.T("Keep the template under {0} characters.", MaximumLength);
+        if (trimmed[0] == '-') return Tr.T("The file name cannot begin with “-”.");
         if (trimmed[0] == '~' || trimmed.Contains('$'))
-            return "Home and environment-variable expansion are not allowed.";
+            return Tr.T("Home and environment-variable expansion are not allowed.");
         if (trimmed.Contains('/') || trimmed.Contains('\\') || trimmed.Contains(':'))
-            return "Use a file name only; folders and “:” are not allowed.";
+            return Tr.T("Use a file name only; folders and “:” are not allowed.");
         if (trimmed.Any(char.IsControl) || trimmed.Any(c => CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format
                                                            && c is not ('‌' or '‍')))
-            return "Control characters are not allowed.";
+            return Tr.T("Control characters are not allowed.");
         if (Parse(trimmed) is not { } placeholders)
-            return "Use supported fields such as %(title)s, and write a literal % as %%.";
-        if (ExpandsVariable(trimmed)) return "Home and environment-variable expansion are not allowed.";
+            return Tr.T("Use supported fields such as %(title)s, and write a literal % as %%.");
+        if (ExpandsVariable(trimmed)) return Tr.T("Home and environment-variable expansion are not allowed.");
         if (Literals(trimmed).IndexOfAny(WindowsReserved.ToCharArray()) >= 0)
-            return "Windows file names can't contain < > \" | ? or *.";
+            return Tr.T("Windows file names can't contain < > \" | ? or *.");
         var extensions = placeholders.Where(p => p.Field == "ext").ToList();
         if (extensions.Count != 1 || extensions[0].Source != "%(ext)s" || !trimmed.EndsWith(".%(ext)s", StringComparison.Ordinal))
-            return "End the template with exactly one .%(ext)s.";
-        if (!placeholders.Any(p => p.Field != "ext")) return "Include a naming field such as %(title)s or %(id)s.";
+            return Tr.T("End the template with exactly one .%(ext)s.");
+        if (!placeholders.Any(p => p.Field != "ext")) return Tr.T("Include a naming field such as %(title)s or %(id)s.");
         return null;
     }
 
@@ -135,11 +138,12 @@ public static class NameTemplates
             || !placeholders.All(p => p.IsSimpleString))
             return null;
         var rendered = new StringBuilder();
+        var samples = Samples;
         int index = 0;
         foreach (var placeholder in placeholders)
         {
             rendered.Append(Unescape(normalized[index..placeholder.Start]));
-            rendered.Append(Samples.GetValueOrDefault(placeholder.Field, placeholder.Source));
+            rendered.Append(samples.GetValueOrDefault(placeholder.Field, placeholder.Source));
             index = placeholder.Start + placeholder.Source.Length;
         }
         rendered.Append(Unescape(normalized[index..]));
@@ -149,8 +153,8 @@ public static class NameTemplates
     /// <summary>The preview text Settings shows under OUTPUT / EXAMPLE (worded as on macOS).</summary>
     public static string PreviewText(string? value) =>
         Example(value) ?? (Normalize(value) != null
-            ? "Preview unavailable for this advanced format."
-            : "Fix the custom format to see an example.");
+            ? Tr.T("Preview unavailable for this advanced format.")
+            : Tr.T("Fix the custom format to see an example."));
 
     private static string Unescape(string literal) => literal.Replace("%%", "%");
 
@@ -332,11 +336,11 @@ public static class NameTemplates
         {
             int perTitle = remaining / titles;
             if (perTitle < Math.Min(shortestTitle, titleCap))
-                throw new IOException("The download folder's path is too long. Choose a folder with a shorter path.");
+                throw new IOException(Tr.T("The download folder's path is too long. Choose a folder with a shorter path."));
             titleLength = Fit(title, perTitle, titleCap);
         }
         else if (remaining < 0)
-            throw new IOException("The download folder's path is too long. Choose a folder with a shorter path.");
+            throw new IOException(Tr.T("The download folder's path is too long. Choose a folder with a shorter path."));
 
         var output = new StringBuilder();
         int index = 0, other = 0;

@@ -272,7 +272,7 @@ public static class BrowserBridge
 
     private static void WriteManifest(string manifest, string? executable)
     {
-        if (executable == null) throw new InvalidOperationException("Downbender cannot find its own program file.");
+        if (executable == null) throw new InvalidOperationException(Tr.T("Downbender cannot find its own program file."));
         var json = JsonSerializer.Serialize(new
         {
             name = Name, description = "Send links to Downbender", type = "stdio",
@@ -478,9 +478,9 @@ public static class BrowserBridge
                 await pipe.WriteAsync(answer, timeout.Token);
                 reply = Reply((BridgeAnswer)answer[0]);
             }
-            else reply = new { ok = false, message = "Invalid download link." };
+            else reply = new { ok = false, message = Tr.T("Invalid download link.") };
         }
-        catch (Exception) { reply = new { ok = false, message = "Open Downbender and try again." }; }
+        catch (Exception) { reply = new { ok = false, message = Tr.T("Open Downbender and try again.") }; }
         await WriteAsync(output, reply, CancellationToken.None);
         // The browser has its answer; give the note a moment to land before this process ends.
         try { await noted.WaitAsync(TimeSpan.FromSeconds(1)); }
@@ -504,8 +504,8 @@ public static class BrowserBridge
     internal static object Reply(BridgeAnswer answer) => answer switch
     {
         BridgeAnswer.Accepted => new { ok = true, confirmed = false, review = true },
-        BridgeAnswer.Closing => new { ok = false, message = "Downbender is closing. Open it again and retry." },
-        _ => new { ok = false, message = "Downbender is busy. Review the links waiting there and try again." }
+        BridgeAnswer.Closing => new { ok = false, message = Tr.T("Downbender is closing. Open it again and retry.") },
+        _ => new { ok = false, message = Tr.T("Downbender is busy. Review the links waiting there and try again.") }
     };
 
     [SupportedOSPlatform("windows")]

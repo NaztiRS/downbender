@@ -47,7 +47,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
     {
         for (int redirects = 0; redirects <= 10; redirects++)
         {
-            if (!Links.IsWeb(url)) throw new InvalidDataException("Invalid download URL.");
+            if (!Links.IsWeb(url)) throw new InvalidDataException(Tr.T("Invalid download URL."));
             using var request = new HttpRequestMessage(method, url);
             request.Headers.UserAgent.ParseAdd("Downbender/1.0");
             if (validator != null)
@@ -62,11 +62,11 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
             {
                 if (response.Headers.Location is not Uri location || !Uri.TryCreate(url, location, out var next)
                     || !Links.IsWeb(next) || (url.Scheme == "https" && next.Scheme != "https"))
-                    throw new InvalidDataException("Blocked an unsafe redirect.");
+                    throw new InvalidDataException(Tr.T("Blocked an unsafe redirect."));
                 url = next;
             }
         }
-        throw new InvalidDataException("Too many redirects.");
+        throw new InvalidDataException(Tr.T("Too many redirects."));
     }
 
     private async Task<HttpResponseMessage> RequestAsync(Uri url, CancellationToken token,
@@ -76,17 +76,17 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
         try { response = await SendAsync(url, HttpMethod.Get, token, offset, validator); }
         catch (TaskCanceledException error) when (!token.IsCancellationRequested)
         {
-            throw new Interruption($"{url.Host} did not respond within {http.Timeout.TotalSeconds:0} seconds.", error);
+            throw new Interruption(Tr.T("{0} did not respond within {1} seconds.", url.Host, http.Timeout.TotalSeconds.ToString("0")), error);
         }
         catch (HttpRequestException error) when (!token.IsCancellationRequested)
         {
-            throw new Interruption($"Could not connect to {url.Host}. {error.Message}", error);
+            throw new Interruption(Tr.T("Could not connect to {0}. {1}", url.Host, error.Message), error);
         }
         int code = (int)response.StatusCode;
         if (code is 408 or 429 or >= 500)
         {
             response.Dispose();
-            throw new Interruption($"{url.Host} answered HTTP {code}.");
+            throw new Interruption(Tr.T("{0} answered HTTP {1}.", url.Host, code));
         }
         return response;
     }
@@ -124,7 +124,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
                 }
                 catch (Interruption error) when (attempt < MaxAttempts && !token.IsCancellationRequested)
                 {
-                    progress.Report(new(null, $"{error.Message} Retrying ({attempt + 1} of {MaxAttempts})…"));
+                    progress.Report(new(null, Tr.T("{0} Retrying ({1} of {2})…", error.Message, attempt + 1, MaxAttempts)));
                     await Task.Delay(RetryDelay * attempt, token);
                 }
             }
@@ -165,7 +165,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
             {
                 if (validator == null || range?.Unit != "bytes" || range.From != offset ||
                     range.Length == null || range.To != range.Length - 1 || !SameEntity(validator, response))
-                    throw new InvalidDataException("Invalid partial download response.");
+                    throw new InvalidDataException(Tr.T("Invalid partial download response."));
             }
             else if (response.StatusCode == HttpStatusCode.OK)
             {
@@ -176,12 +176,12 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
                     ? etag.ToString() : headers.LastModified?.ToString("R");
                 if (marker != null) await File.WriteAllTextAsync(tag, marker, token);
             }
-            else throw new InvalidDataException("The server did not return a file.");
+            else throw new InvalidDataException(Tr.T("The server did not return a file."));
 
             long? total = offset > 0 ? range!.Length : headers.ContentLength;
             var root = Path.GetPathRoot(job.Folder)!;
             if (total.HasValue && !root.StartsWith(@"\\") && new DriveInfo(root).AvailableFreeSpace < total - offset)
-                throw new IOException("Not enough free disk space.");
+                throw new IOException(Tr.T("Not enough free disk space."));
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             await using var input = await response.Content.ReadAsStreamAsync(token);
@@ -198,11 +198,11 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
                     try { count = await input.ReadAsync(buffer, timeout.Token); }
                     catch (OperationCanceledException error) when (!token.IsCancellationRequested)
                     {
-                        throw new Interruption($"No data arrived from {host} for {IdleTimeout.TotalSeconds:0} seconds.", error);
+                        throw new Interruption(Tr.T("No data arrived from {0} for {1} seconds.", host, IdleTimeout.TotalSeconds.ToString("0")), error);
                     }
                     catch (IOException error) when (!token.IsCancellationRequested)
                     {
-                        throw new Interruption($"The connection to {host} was interrupted.", error);
+                        throw new Interruption(Tr.T("The connection to {0} was interrupted.", host), error);
                     }
                     if (count == 0) break;
                     // Disk errors (full, removed drive) are not network blips and are not retried.
@@ -211,12 +211,13 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
                     if (clock.ElapsedMilliseconds < nextReport) continue;
                     nextReport = clock.ElapsedMilliseconds + 200;
                     string speed = FileInfoPreview.Bytes((long)((received - offset) / Math.Max(0.1, clock.Elapsed.TotalSeconds)));
-                    string size = total.HasValue ? $" of {FileInfoPreview.Bytes(total.Value)}" : "";
-                    progress.Report(new(total > 0 ? received * 100d / total : null,
-                        $"{FileInfoPreview.Bytes(received)}{size}  ·  {speed}/s"));
+                    string size = total.HasValue
+                        ? Tr.T("{0} of {1}", FileInfoPreview.Bytes(received), FileInfoPreview.Bytes(total.Value))
+                        : FileInfoPreview.Bytes(received);
+                    progress.Report(new(total > 0 ? received * 100d / total : null, $"{size}  ·  {speed}/s"));
                 }
                 if (total.HasValue && received != total)
-                    throw new Interruption($"{host} sent an incomplete file.");
+                    throw new Interruption(Tr.T("{0} sent an incomplete file.", host));
             }
         }
     }

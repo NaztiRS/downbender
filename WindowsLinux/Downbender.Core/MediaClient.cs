@@ -71,7 +71,7 @@ public record Probe(string Title, List<Entry> Entries, List<Format> Formats, boo
                 if (Uri.TryCreate(link, UriKind.Absolute, out var url) && Links.IsWeb(url))
                     entries.Add(new(url, Title(item) ?? url.Host, Number(item, "duration")));
             }
-            if (entries.Count == 0) throw new InvalidDataException("No downloadable playlist entries found.");
+            if (entries.Count == 0) throw new InvalidDataException(Tr.T("No downloadable playlist entries found."));
             formats.AddRange(new[] { 2160, 1440, 1080, 720, 480, 360 }.Select(h => new Format(Output.Video, h)));
         }
         else
@@ -100,7 +100,7 @@ public record Probe(string Title, List<Entry> Entries, List<Format> Formats, boo
         }
         if (video) formats.Insert(0, new(Output.Video));
         if (audio) formats.AddRange([new(Output.MP3), new(Output.M4A), new(Output.Opus)]);
-        if (formats.Count == 0) throw new InvalidDataException("No downloadable formats found.");
+        if (formats.Count == 0) throw new InvalidDataException(Tr.T("No downloadable formats found."));
         return new(title, entries, formats, subs, playlist) { SubtitleLanguages = languages, Sizes = sizes };
     }
 }
@@ -181,9 +181,9 @@ public sealed record DeliveryNote(Format Requested, int? Height, int? Width, str
         {
             if (Requested.Kind != Output.Video) return null;
             string? quality = Height is int h ? $"{h}p" : null;
-            if (SavedAsMkv) return "MP4 unavailable; saved as MKV" + (quality != null ? " · " + quality : "");
+            if (SavedAsMkv) return Tr.T("MP4 unavailable; saved as MKV") + (quality != null ? " · " + quality : "");
             if (Requested.Height is int wanted && Height is int got && got != wanted)
-                return $"Requested {wanted}p, got {got}p · {Container}";
+                return Tr.T("Requested {0}p, got {1}p · {2}", wanted, got, Container);
             return quality != null ? $"{quality} · {Container}" : Container;
         }
     }
@@ -378,9 +378,9 @@ public sealed class MediaClient
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException("The site did not respond within 90 seconds.");
+            throw new TimeoutException(Tr.T("The site did not respond within 90 seconds."));
         }
-        return Probe.Parse(url, result ?? throw new InvalidDataException("No media details received."));
+        return Probe.Parse(url, result ?? throw new InvalidDataException(Tr.T("No media details received.")));
     }
 
     private static bool IsTransient(Exception error) => error switch
@@ -461,7 +461,7 @@ public sealed class MediaClient
     {
         int budget = MaxPath - Path.GetFullPath(job.Staging).Length - 1 - Suffix;
         if (budget < Shortest)
-            throw new IOException("The download folder's path is too long. Choose a folder with a shorter path.");
+            throw new IOException(Tr.T("The download folder's path is too long. Choose a folder with a shorter path."));
         // yt-dlp counts characters, Windows counts UTF-16 units: emoji take two each.
         return NameTemplates.Fit(job.Title, budget, Longest);
     }
@@ -511,12 +511,12 @@ public sealed class MediaClient
 
     private static string Describe(string step) => step switch
     {
-        "ExtractAudio" => "Converting audio…",
-        "Merger" => "Merging video and audio…",
-        "VideoRemuxer" => "Remuxing to MKV…",
-        "EmbedSubtitle" => "Embedding subtitles…",
-        "MoveFiles" => "Finishing…",
-        _ => "Processing…"
+        "ExtractAudio" => Tr.T("Converting audio…"),
+        "Merger" => Tr.T("Merging video and audio…"),
+        "VideoRemuxer" => Tr.T("Remuxing to MKV…"),
+        "EmbedSubtitle" => Tr.T("Embedding subtitles…"),
+        "MoveFiles" => Tr.T("Finishing…"),
+        _ => Tr.T("Processing…")
     };
 
     /// <summary>
@@ -552,7 +552,7 @@ public sealed class MediaClient
             catch (Exception error) when (!token.IsCancellationRequested && attempt < DownloadAttempts && IsTransient(error))
             {
                 attempt++;
-                progress.Report(new(null, $"Retrying ({attempt} of {DownloadAttempts})…"));
+                progress.Report(new(null, Tr.T("Retrying ({0} of {1})…", attempt, DownloadAttempts)));
                 await Task.Delay(DownloadRetryDelay, token);
             }
         }
@@ -570,7 +570,7 @@ public sealed class MediaClient
             string? path = null;
             DeliveryNote? note = null;
             bool processing = false;
-            progress.Report(new(null, "Starting yt-dlp…"));
+            progress.Report(new(null, Tr.T("Starting yt-dlp…")));
             await RunAsync(executablePath, arguments, line =>
             {
                 if (line.StartsWith("DBPATH ")) path = line[7..];
@@ -584,13 +584,13 @@ public sealed class MediaClient
                 else if (!processing && line.StartsWith("DB|") && line.Split('|') is [_, var percent, var speed, var eta])
                 {
                     if (double.TryParse(percent.Trim().TrimEnd('%'), CultureInfo.InvariantCulture, out double value))
-                        progress.Report(value >= 100 ? new(null, "Processing…") :
+                        progress.Report(value >= 100 ? new(null, Tr.T("Processing…")) :
                             new(value, $"{percent.Trim()}  ·  {speed.Trim()}  ·  {eta.Trim()}"));
                     else progress.Report(new(null, speed.Trim()));
                 }
             }, () => !processing, token);
             token.ThrowIfCancellationRequested();
-            if (path == null) throw new IOException("yt-dlp did not return an output file.");
+            if (path == null) throw new IOException(Tr.T("yt-dlp did not return an output file."));
             // Second line of defence: an output this run did not write, still beside its source, is a
             // leftover of an interrupted conversion that yt-dlp accepted. Convert it again once.
             if (File.Exists(path) && File.GetLastWriteTimeUtc(path) < started
@@ -598,7 +598,7 @@ public sealed class MediaClient
             {
                 File.Delete(path);
                 if (run == 1) continue;
-                throw new IOException("The conversion did not finish. Retry to convert the file again.");
+                throw new IOException(Tr.T("The conversion did not finish. Retry to convert the file again."));
             }
             string target = Files.Deliver(job, path, Path.GetFileName(path));
             note ??= new DeliveryNote(job.Format, null, null, ContainerOf(target, job.Format), options.SavedAsMkv);
@@ -613,7 +613,7 @@ public sealed class MediaClient
     private static string ContainerOf(string file, Format format) =>
         DeliveryNote.Parse(format, $"DBINFO|NA|NA|{Path.GetExtension(file).TrimStart('.')}")!.Container;
 
-    private sealed class StalledException() : IOException("The download stalled — no data arrived for a while.");
+    private sealed class StalledException() : IOException(Tr.T("The download stalled — no data arrived for a while."));
 
     private TimeSpan StallCheck => TimeSpan.FromMilliseconds(Math.Clamp(StallTimeout.TotalMilliseconds / 4, 50, 5000));
 
@@ -636,7 +636,7 @@ public sealed class MediaClient
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         token.ThrowIfCancellationRequested();
-        using var process = Process.Start(start) ?? throw new IOException("Could not start yt-dlp.");
+        using var process = Process.Start(start) ?? throw new IOException(Tr.T("Could not start yt-dlp."));
         void Stop()
         {
             try { process.Kill(entireProcessTree: true); }
@@ -685,7 +685,7 @@ public sealed class MediaClient
             lock (stderr) output = string.Join("\n", stderr);
             var lines = output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             var message = lines.LastOrDefault(l => l.StartsWith("ERROR", StringComparison.OrdinalIgnoreCase))
-                ?? lines.LastOrDefault() ?? $"yt-dlp exited with code {process.ExitCode}.";
+                ?? lines.LastOrDefault() ?? Tr.T("yt-dlp exited with code {0}.", process.ExitCode);
             throw new ToolFailure(message[..Math.Min(500, message.Length)], process.ExitCode, output);
         }
     }
