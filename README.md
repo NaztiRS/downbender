@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg"><strong>Download for macOS</strong></a>
-  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Setup.exe"><strong>Download for Windows</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Setup.exe"><strong>Download for Windows (beta)</strong></a>
   · <a href="https://naztirs.github.io/downbender/">Website</a>
   · <a href="https://github.com/NaztiRS/downbender/releases">Releases</a>
 </p>
