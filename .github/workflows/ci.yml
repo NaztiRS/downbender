@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, linux]
   pull_request:
 
 jobs:
@@ -62,6 +62,65 @@ jobs:
           path: |
             .build/windows/dist/Downbender-win-Setup.exe
             .build/windows/dist/Downbender-win-Portable.zip
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # mksquashfs packs the AppImage; Velopack's AppImage runtime needs libfuse2 to start.
+      - name: Install the AppImage and display tools
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools libfuse2t64 xvfb
+      - name: Cache the pinned tool downloads
+        uses: actions/cache@v4
+        with:
+          path: .build/linux/cache
+          key: linux-tools-${{ hashFiles('scripts/bundle-desktop.py') }}
+      - name: Test the packaging script
+        run: python -m unittest discover -s scripts -p "*_test.py"
+      - name: Test the app
+        run: dotnet run --project WindowsLinux/Downbender.Tests -c Release
+      - name: Build the AppImage
+        # Test builds use their own Velopack channel and version, as on Windows.
+        run: python scripts/bundle-desktop.py --os linux --prerelease "ci.${{ github.run_number }}" --channel ci
+      - name: Start the AppImage, check its tools and time the browser helper
+        run: |
+          app="$PWD/.build/linux/dist/Downbender-linux-x64.AppImage"
+          chmod +x "$app"
+          timeout 60 xvfb-run -a "$app" --smoke-test
+          rm -rf squashfs-root
+          "$app" --appimage-extract > /dev/null
+          tools="$PWD/$(dirname "$(find squashfs-root -path '*/tools/deno' -type f | head -1)")"
+          test -x "$tools/deno" && echo "TOOLS=$tools" >> "$GITHUB_ENV"
+          "$tools/deno" --version
+          "$tools/yt-dlp" --version
+          "$tools/ffmpeg" -version | head -1
+          python3 - "$app" <<'PY'
+          import json, struct, subprocess, sys, time
+          message = json.dumps({"command": "extension-installed"}).encode()
+          started = time.monotonic()
+          answer = subprocess.run([sys.argv[1], "chrome-extension://bfcndjoodnplbimoicmombomihhbjedm/"],
+                                  input=struct.pack("<I", len(message)) + message, capture_output=True, timeout=60).stdout
+          print(f"Browser helper answered {answer[4:].decode()!r} in {time.monotonic() - started:.2f} s")
+          sys.exit(0 if b'"ok":true' in answer else 1)
+          PY
+      - name: Check the real yt-dlp and FFmpeg
+        run: dotnet run --project WindowsLinux/Downbender.Tests -c Release --no-build -- .build/preview-linux.png "$TOOLS"
+      # Test builds for maintainers only: never from pull requests, and users get releases.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: Downbender-linux-test-${{ github.run_number }}
+          path: .build/linux/dist/Downbender-linux-x64.AppImage
           retention-days: 14
           compression-level: 0
           if-no-files-found: error
