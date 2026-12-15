@@ -7,13 +7,14 @@
 <p align="center"><em>The last download master.</em></p>
 
 <p align="center">
-  A download manager for macOS and Windows with no Downbender account. Bring videos,<br>
+  A download manager for macOS, Windows and Linux with no Downbender account. Bring videos,<br>
   playlists, audio, and direct files into one persistent queue.
 </p>
 
 <p align="center">
   <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg"><strong>Download for macOS</strong></a>
-  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Setup.exe"><strong>Download for Windows (beta)</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-win-Setup.exe"><strong>Download for Windows (beta)</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-linux-x64.AppImage"><strong>Download for Linux (beta)</strong></a>
   · <a href="https://naztirs.github.io/downbender/">Website</a>
   · <a href="https://github.com/NaztiRS/downbender/releases">Releases</a>
 </p>
@@ -23,6 +24,7 @@
   <a href="https://github.com/NaztiRS/downbender/releases/latest"><img src="https://img.shields.io/github/v/release/NaztiRS/downbender?color=66D9FF&label=release" alt="Latest release"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/macOS-26%2B%20Apple%20Silicon-080808" alt="Supported platform: macOS 26+ on Apple Silicon"></a>
   <a href="#windows"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-080808" alt="Supported platform: Windows 10 and 11 on x64"></a>
+  <a href="#linux"><img src="https://img.shields.io/badge/Linux-x64%20AppImage-080808" alt="Supported platform: Linux on x64, as an AppImage"></a>
   <a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NaztiRS/downbender?color=66D9FF" alt="License: GPLv3"></a>
 </p>
@@ -41,7 +43,7 @@ Downbender for Windows is a separate .NET 10 and Avalonia app for Windows 10 and
 It includes the .NET runtime, yt-dlp, FFmpeg and Deno, and installs for your Windows account
 only, without administrator rights.
 
-1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Setup.exe)**
+1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-win-Setup.exe)**
    and open it.
 2. The installer is not code-signed yet. If your browser says the file isn't commonly
    downloaded, keep it (in Edge: **···** → **Keep** → **Show more** → **Keep anyway**).
@@ -61,7 +63,7 @@ On Windows 11 with **Smart App Control** turned on, Windows may block Downbender
 not code-signed yet, and Smart App Control offers no way to run it anyway.
 
 **Portable alternative** — Download
-**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Portable.zip)**,
+**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-win-Portable.zip)**,
 right-click it and choose **Extract All**, then open **Downbender.exe** in the extracted folder.
 Keep the folder together. The portable copy also updates itself and does not appear in Settings.
 
@@ -102,7 +104,49 @@ front and opens the review, links sent while another review is open wait their t
 that arrive while you are typing in the link box are added below your text. After Downbender
 updates, click **Reload** on **Downbender Companion** in the extensions page.
 
-### Build and test the Windows app
+## Linux
+
+Downbender for Linux is the same .NET 10 and Avalonia app as on Windows, packaged as one
+AppImage for 64-bit PCs that keeps itself up to date. It is tested on Ubuntu 26.04 and should run
+on other recent distributions. It includes the .NET runtime, yt-dlp, FFmpeg and Deno.
+
+1. Download **[Downbender-linux-x64.AppImage](https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-linux-x64.AppImage)**
+   and keep it where it will stay, for example in `~/Applications`.
+2. AppImages need FUSE 2. On Ubuntu 24.04 and later, install it once with
+   `sudo apt install libfuse2t64` (on older Ubuntu and on Debian the package is `libfuse2`).
+3. Make it executable — in Files, right-click it, choose **Properties** and turn on
+   **Executable as Program**, or run `chmod +x Downbender-linux-x64.AppImage` — and open it.
+
+On its first start Downbender adds itself to the app menu and opens `downbender://` links. If you
+move the AppImage, open it once from its new place: the menu entry and the browser connection
+follow it. Updates work as on Windows: Downbender offers each new version and installs it when you
+restart or quit it, and yt-dlp updates itself separately.
+
+### Using Downbender on Linux
+
+Everything works as on Windows. Notifications, sounds and the file manager are the desktop's own.
+The tray icon needs a desktop that shows one: KDE does, and GNOME does with the AppIndicator
+extension, which Ubuntu turns on by default. Without a tray, closing the window quits Downbender.
+
+The queue is stored in `~/.local/share/Downbender/queue.json`, and the settings in
+`settings.json` next to it.
+
+**Browser cookies on Linux** — Firefox (also as a Snap or a Flatpak), Chrome, Edge, Brave, Opera,
+Vivaldi and Chromium. Chromium-based browsers keep their cookies in the desktop's keyring, which
+your normal desktop sign-in unlocks.
+
+**Optional browser extension (Chrome, Brave, Edge or Chromium)** — The same steps as on Windows,
+with a browser installed from its own package: browsers installed as a Snap or a Flatpak, such as
+Ubuntu's Chromium, can't start Downbender, and Downbender says so. Downbender keeps the extension
+in `~/.local/share/Downbender/ChromeExtension`, which the folder picker hides: press **Ctrl+L**,
+paste the copied path and confirm.
+
+**Remove** — Delete the AppImage. To remove everything else too, delete
+`~/.local/share/Downbender`, `~/.local/share/applications/downbender.desktop`,
+`~/.local/share/icons/hicolor/256x256/apps/downbender.png` and
+`com.naztirs.downbender.json` from each browser's `NativeMessagingHosts` folder under `~/.config`.
+
+## Build and test the Windows and Linux apps
 
 From the repository root, use the .NET SDK version in `global.json` (releases and CI build with
 exactly that one) and Python 3.11+ on Windows, macOS or Linux. Use `python3` on systems where that
@@ -110,14 +154,16 @@ is the Python command.
 
 ```sh
 dotnet run --project WindowsLinux/Downbender.Tests -c Release
-python scripts/bundle-desktop.py
+python scripts/bundle-desktop.py              # Windows
+python scripts/bundle-desktop.py --os linux   # Linux
 ```
 
 The script downloads pinned tools, checks their SHA-256 digests, publishes the app and packs it
 with [Velopack](https://velopack.io) (`vpk`, a local .NET tool in `WindowsLinux/.config`), which can
 build the Windows installer on macOS and Linux too. The installer, the portable ZIP and the update
-packages land in `.build/windows/dist`. Add `--no-pack` to stop after the app folder in
-`.build/windows/Downbender`.
+packages land in `.build/windows/dist`. With `--os linux` the AppImage and its update packages land
+in `.build/linux/dist`; packing it needs `mksquashfs` (`squashfs-tools`, or `brew install squashfs`
+on macOS). Add `--no-pack` to stop after the app folder in `.build/<os>/Downbender`.
 
 On Windows, run the additional local HTTP and real media engine checks after packaging. Close
 Downbender first: these checks use the same browser connection as the app.
@@ -127,11 +173,12 @@ dotnet run --project WindowsLinux/Downbender.Tests -c Release -- .build/preview.
 ```
 
 `pnpm release` builds the Windows files with the macOS ones and attaches them to the same
-GitHub release (see `scripts/release-windows.sh`).
+GitHub release (see `scripts/release-windows.sh`). `scripts/release-linux.sh build` and
+`upload vX.Y.Z` do the same for Linux.
 
-The rest of this guide describes the **macOS** app. The Windows app works the same way, except
-for the Safari extension; where macOS says Finder or the menu bar, Windows uses Explorer and the
-tray icon.
+The rest of this guide describes the **macOS** app. The Windows and Linux apps work the same way,
+except for the Safari extension; where macOS says Finder or the menu bar, they use the system's
+file manager and the tray icon.
 
 ## Highlights
 

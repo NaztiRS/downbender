@@ -47,16 +47,18 @@
   /* ---------------- Downloads per system ---------------- */
 
   // The <head> script already chose the system (html[data-platform]) before the first
-  // paint; it stays unset on anything that is neither Windows nor a Mac. Each download
-  // URL lives once, in its install panel: #macos-download and #windows-download.
-  // [data-download="windows"] links point at #windows without JS (the install steps);
+  // paint; it stays unset on anything that is not Windows, a Mac or Linux. Each download
+  // URL lives once, in its install panel: #macos-download, #windows-download and
+  // #linux-download. [data-download="windows"] and [data-download="linux"] links point
+  // at their install steps without JS;
   // here they get the file itself. "auto" = the visitor's system; with no known system
   // it keeps pointing at #install, where both guides are.
   const platform = root.dataset.platform || "";
-  const names = { macos: "macOS", windows: "Windows" };
+  const names = { macos: "macOS", windows: "Windows", linux: "Linux" };
   const sources = {
     macos: document.getElementById("macos-download"),
     windows: document.getElementById("windows-download"),
+    linux: document.getElementById("linux-download"),
   };
 
   document.querySelectorAll("[data-download]").forEach((link) => {
@@ -68,7 +70,7 @@
     if (auto) link.setAttribute("aria-label", `Download Downbender for ${names[os]}`);
   });
 
-  /* ---------------- Install tabs: macOS | Windows ---------------- */
+  /* ---------------- Install tabs: macOS | Windows | Linux ---------------- */
 
   // CSS shows the panel named by html[data-install]; this keeps ARIA and focus in step.
   const tabs = Array.from(document.querySelectorAll('[role="tab"][data-os]'));
@@ -109,9 +111,9 @@
 
     selectSystem(panels.has(root.dataset.install) ? root.dataset.install : "macos", false);
 
-    // Links to #macos / #windows (the nav's "Windows") open that tab first, so the
-    // browser then scrolls to a visible panel.
-    document.querySelectorAll('a[href="#macos"], a[href="#windows"]').forEach((link) => {
+    // Links to #macos / #windows / #linux open that tab first, so the browser then
+    // scrolls to a visible panel.
+    document.querySelectorAll('a[href="#macos"], a[href="#windows"], a[href="#linux"]').forEach((link) => {
       link.addEventListener("click", () => selectSystem(link.getAttribute("href").slice(1), false));
     });
     window.addEventListener("hashchange", () => selectSystem(location.hash.slice(1), false));
