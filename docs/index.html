@@ -135,21 +135,6 @@
       background: var(--accent);
     }
 
-    /* A feature that only the macOS app has (for now). */
-    .os-tag {
-      display: inline-block;
-      margin-left: 3px;
-      padding: 2px 5px 1px;
-      border: 1px solid var(--border-strong);
-      border-radius: 3px;
-      color: #a9a9a9;
-      font: 600 9px/1.3 var(--mono);
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      vertical-align: 1px;
-      white-space: nowrap;
-    }
-
     /* Navigation */
     .site-nav {
       position: sticky;
@@ -968,37 +953,6 @@
     .copy-button:hover { color: var(--text); border-color: #686868; }
     .copy-button.is-copied { color: var(--success); border-color: var(--success); }
 
-    .preview-note {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 18px 0 0;
-      color: #8c8c8c;
-      font: 500 10.5px/1.5 var(--mono);
-      letter-spacing: .06em;
-      text-transform: uppercase;
-    }
-
-    .preview-note::before {
-      content: "";
-      flex: none;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--warning);
-    }
-
-    .preview-note a {
-      text-decoration: underline;
-      text-decoration-color: #555;
-      text-underline-offset: 3px;
-    }
-
-    .preview-note a:hover {
-      color: var(--accent);
-      text-decoration-color: currentColor;
-    }
-
     .install-art {
       position: relative;
       min-width: 0;
@@ -1393,7 +1347,7 @@
               </span>
             </div>
             <h3>A queue you control</h3>
-            <p>Run up to <strong>four downloads in parallel</strong>. Pause, resume, cancel or retry jobs and clear finished items from one place. Reorder waiting work <span class="os-tag"><span class="sr-only">(only on </span>macOS<span class="sr-only">)</span></span>.</p>
+            <p>Run up to <strong>four downloads in parallel</strong>. Pause, resume, cancel or retry jobs and clear finished items from one place. Reorder waiting work by dragging it.</p>
           </article>
 
           <article class="feature-card">
@@ -1415,7 +1369,7 @@
               </span>
             </div>
             <h3>Paste, copy, drag or click</h3>
-            <p>Add one link or a batch, drag links into the window, or send the active video from <strong>Chrome, Brave, Edge or Chromium</strong> on macOS and <strong>Chrome or Edge</strong> on Windows. Clipboard detection picks up copied links <span class="os-tag"><span class="sr-only">(only on </span>macOS<span class="sr-only">)</span></span>.</p>
+            <p>Add one link or a batch, drag links into the window, or send the active video from <strong>Chrome, Brave, Edge or Chromium</strong>, or from <strong>Safari</strong> on macOS. Clipboard detection picks up copied links.</p>
           </article>
 
           <article class="feature-card">
@@ -1452,7 +1406,7 @@
           <span class="number">03</span>
           <div>
             <h3>Run the queue</h3>
-            <p>Set the destination and let parallel jobs run; pause, resume or cancel anytime, and reorder waiting jobs <span class="os-tag"><span class="sr-only">(only on </span>macOS<span class="sr-only">)</span></span>.</p>
+            <p>Set the destination and let parallel jobs run; pause, resume or cancel anytime, and reorder waiting jobs.</p>
           </div>
         </article>
       </div>
@@ -1525,7 +1479,7 @@
             </div>
             <div class="install-step">
               <span class="number">03</span>
-              <p>Downbender installs itself and opens. Find it in the <strong>Start menu</strong>; new versions install themselves when you restart or close it. To remove it, use <strong>Settings → Apps</strong>.</p>
+              <p>Downbender installs itself and opens. Find it in the <strong>Start menu</strong>; when a new version is out, it offers to update and installs it when you restart or quit it. To remove it, use <strong>Settings → Apps</strong>.</p>
             </div>
             <div class="install-step">
               <span class="number">04</span>
@@ -1534,11 +1488,11 @@
 
             <div class="terminal-stack">
               <div class="terminal-head">
-                <span>Chrome / Edge extension</span>
+                <span>Browser extension</span>
                 <span>Optional</span>
               </div>
               <div class="terminal-block">
-                <p class="terminal-note">In Downbender, click <strong>Browser extension → Connect</strong>; it opens its <code>ChromeExtension</code> folder and copies the folder’s path. Then open your browser’s extensions page, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select that folder. The installed app keeps it inside the hidden AppData folder: if the picker doesn’t show it, paste the copied path into the <strong>Folder</strong> box. Keep Downbender open to receive links; while you are typing in the link box, new links are added below your text. After an update, click <strong>Reload</strong> on <strong>Downbender Companion</strong> in the extensions page.</p>
+                <p class="terminal-note">Works in Chrome, Brave, Edge and Chromium. In Downbender, click <strong>Browser extension</strong>, pick your browser and click <strong>Install extension</strong>: Downbender opens the browser’s extensions page and shows its <code>ChromeExtension</code> folder, with the path copied. Turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select that folder; if the picker doesn’t show it (it sits in the hidden AppData folder), paste the copied path into the <strong>Folder</strong> box. Keep Downbender open to receive links; while you are typing in the link box, new links are added below your text. After an update, click <strong>Reload</strong> on <strong>Downbender Companion</strong> in the extensions page.</p>
               </div>
               <div class="terminal-block">
                 <div class="terminal-label">Chrome</div>
@@ -1554,9 +1508,15 @@
                   <button class="copy-button" type="button" data-copy="edge://extensions">Copy</button>
                 </div>
               </div>
+              <div class="terminal-block">
+                <div class="terminal-label">Brave</div>
+                <div class="command-row">
+                  <code>brave://extensions</code>
+                  <button class="copy-button" type="button" data-copy="brave://extensions">Copy</button>
+                </div>
+              </div>
             </div>
 
-            <p class="preview-note"><a href="https://github.com/NaztiRS/downbender#windows">On Windows, some macOS features are not available yet ↗</a></p>
           </div>
         </div>
 
