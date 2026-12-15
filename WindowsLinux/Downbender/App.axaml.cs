@@ -142,9 +142,10 @@ public partial class App : Application
         }
         else if (OperatingSystem.IsLinux() && Desktop.Launcher() is { } launcher)
         {
-            // The app menu entry, which also makes downbender:// links open this copy.
-            try { DesktopEntry.Install(launcher, LinuxPaths.DataHome(), DesktopEntry.MenuIcon, LinuxDesktop.Start); }
-            catch (Exception) { }
+            // The app menu entry (which also makes downbender:// links open this copy) and the
+            // extension copy the browser loads, refreshed after an update.
+            LinuxStartup.Integrate(launcher, LinuxPaths.DataHome(), DesktopEntry.MenuIcon, LinuxDesktop.Start,
+                LinuxExtensionHost.BundledFolder, LinuxExtensionHost.StableFolder);
         }
         // The tray icon, completion notices, clipboard offer and links of the real window.
         var surfaces = new Surfaces(window, session, Instance!.Preferences, system: true, startupLink);

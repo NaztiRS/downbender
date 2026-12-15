@@ -17,6 +17,7 @@ internal static partial class Tests
         TestLinuxFileManager();
         TestDesktopEntry();
         TestExtensionCopy();
+        TestLinuxStartup();
         TestLinuxBrowserFolders();
         TestLinuxBrowserSearch();
         TestLinuxCaller();
@@ -68,6 +69,23 @@ internal static partial class Tests
 
         Check(BrowserBridge.HostCallOf(["Downbender", BrowserBridge.Origin], Env(("APPIMAGE", launcher)))?.Program == launcher,
             "Note the AppImage, not its mount, when a browser starts the helper");
+    }
+
+    // An update brings a new extension inside the AppImage: the copy the browser loads follows on the
+    // next start, without anyone opening the Browser extension dialog.
+    private static void TestLinuxStartup()
+    {
+        string folder = Path.Combine(Root, "linux-startup"), bundled = Path.Combine(folder, "app", "ChromeExtension");
+        string stable = Path.Combine(folder, "data", "ChromeExtension"), dataHome = Path.Combine(folder, "share");
+        Directory.CreateDirectory(bundled);
+        File.WriteAllText(Path.Combine(bundled, "manifest.json"), "{\"version\":\"1\"}");
+        LinuxStartup.Integrate("/home/a/D.AppImage", dataHome, () => [1], _ => { }, bundled, stable);
+        Check(File.Exists(Path.Combine(dataHome, "applications", "downbender.desktop"))
+              && File.ReadAllText(Path.Combine(stable, "manifest.json")) == "{\"version\":\"1\"}", "Set up the menu entry and the extension copy on start");
+        File.WriteAllText(Path.Combine(bundled, "manifest.json"), "{\"version\":\"2\"}");
+        LinuxStartup.Integrate("/home/a/D.AppImage", dataHome, () => [1], _ => { }, bundled, stable);
+        Check(File.ReadAllText(Path.Combine(stable, "manifest.json")) == "{\"version\":\"2\"}",
+            "Bring an updated extension to the browser's copy on the next start");
     }
 
     private static void TestExtensionCopy()

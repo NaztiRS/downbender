@@ -9,8 +9,12 @@ namespace Downbender;
 [SupportedOSPlatform("linux")]
 internal sealed class LinuxExtensionHost : IExtensionHost
 {
-    private readonly Lazy<string> folder = new(() => ExtensionCopy.Ensure(
-        Path.Combine(AppContext.BaseDirectory, "ChromeExtension"), Path.Combine(RunningCopy.DataFolder, "ChromeExtension")));
+    public static string BundledFolder => Path.Combine(AppContext.BaseDirectory, "ChromeExtension");
+    public static string StableFolder => Path.Combine(RunningCopy.DataFolder, "ChromeExtension");
+
+    // PublicationOnly: a failed copy (a full disk) is tried again when the dialog retries.
+    private readonly Lazy<string> folder = new(() => ExtensionCopy.Ensure(BundledFolder, StableFolder),
+        LazyThreadSafetyMode.PublicationOnly);
 
     public string ExtensionFolder => folder.Value;
     public bool HasExtension => File.Exists(Path.Combine(ExtensionFolder, "manifest.json"));
