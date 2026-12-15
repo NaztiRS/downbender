@@ -45,7 +45,7 @@ internal sealed class Notifier(Preferences preferences)
     public INotificationSink? System { get; init; }
     public Action? RequestAttention { get; init; }
     public Action? OpenApp { get; init; }
-    public Action<string> Reveal { get; init; } = Explorer.Reveal;
+    public Action<string> Reveal { get; init; } = FileShell.Reveal;
     public Func<string, bool> FileExists { get; init; } = File.Exists;
     /// <summary>Runs an action once after a delay (the batched notification); a timer by default.</summary>
     public Action<TimeSpan, Action> Later { get; init; } = (delay, action) => DispatcherTimer.RunOnce(action, delay);
@@ -170,14 +170,20 @@ internal static class Chimes
 }
 
 /// <summary>
-/// Shows files and folders in File Explorer. Elsewhere (development and tests) it throws instead of
-/// opening another system's file manager; callers report the error.
+/// Shows files and folders in the system's file manager: File Explorer on Windows, the desktop's
+/// file manager on Linux. Elsewhere (development and tests) it throws instead of opening another
+/// system's file manager; callers report the error.
 /// </summary>
-internal static class Explorer
+internal static class FileShell
 {
     /// <summary>Opens the file's folder with the file selected.</summary>
     public static void Reveal(string path)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            LinuxFileManager.Reveal(path);
+            return;
+        }
         RequireWindows();
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         Process.Start(new ProcessStartInfo(explorer) { ArgumentList = { "/select,", path } })?.Dispose();
@@ -185,6 +191,11 @@ internal static class Explorer
 
     public static void Open(string folder)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            LinuxFileManager.Open(folder);
+            return;
+        }
         RequireWindows();
         Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
     }

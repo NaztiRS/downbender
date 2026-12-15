@@ -60,7 +60,7 @@ internal sealed class WindowsExtensionHost : IExtensionHost
         Process.Start(new ProcessStartInfo(program) { ArgumentList = { info.ExtensionsPage } })?.Dispose();
     }
 
-    public void ShowFolder() => Explorer.Open(ExtensionFolder);
+    public void ShowFolder() => FileShell.Open(ExtensionFolder);
 }
 
 /// <summary>

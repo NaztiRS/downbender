@@ -476,9 +476,9 @@ public partial class MainWindow
     {
         try
         {
-            if (job.FilePath is not { } path) Explorer.Open(job.Folder);
+            if (job.FilePath is not { } path) FileShell.Open(job.Folder);
             else if (!File.Exists(path)) _ = FileMissingAsync(job);
-            else Explorer.Reveal(path);
+            else FileShell.Reveal(path);
         }
         catch (Exception error) { ShowNotice(error.Message); }
     }

@@ -9,7 +9,16 @@ internal static partial class Tests
     private static async Task TestLinux()
     {
         TestLinuxPaths();
+        TestLinuxFileManager();
         await Task.CompletedTask;
+    }
+
+    private static void TestLinuxFileManager()
+    {
+        Check(LinuxFileManager.FileUri("/home/a/My Videos/clip #1.mp4") == "file:///home/a/My%20Videos/clip%20%231.mp4",
+            "Hand the file manager a file URI with every special character escaped");
+        Check(LinuxFileManager.OpenCommand("/home/a/Downloads").SequenceEqual(["xdg-open", "/home/a/Downloads"]),
+            "Open folders with the desktop's default file manager");
     }
 
     private static void TestLinuxPaths()

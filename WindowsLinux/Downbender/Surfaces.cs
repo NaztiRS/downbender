@@ -67,7 +67,7 @@ internal sealed class Surfaces : IDisposable
             PlaySound = system ? Chimes.Play : _ => { },
             RequestAttention = () => Frontmost.RequestAttention(window),
             OpenApp = ShowWindow,
-            Reveal = path => Run(() => Explorer.Reveal(path))
+            Reveal = path => Run(() => FileShell.Reveal(path))
         };
         // The queue reports each finished run once, so every completion gives one banner and one
         // sound or notification; failed analyses and cancellations never notify, as on macOS.
@@ -136,7 +136,7 @@ internal sealed class Surfaces : IDisposable
                 Notifier.Forget(link.Job!.Value);
                 if (session.Jobs.FirstOrDefault(j => j.Id == link.Job && j.IsComplete) is { FilePath: { } path } && File.Exists(path))
                 {
-                    Run(() => Explorer.Reveal(path));
+                    Run(() => FileShell.Reveal(path));
                     return true;
                 }
                 ShowWindow();
@@ -152,7 +152,7 @@ internal sealed class Surfaces : IDisposable
         switch (command)
         {
             case TrayCommand.OpenApp: ShowWindow(); break;
-            case TrayCommand.Downloads: Run(() => Explorer.Open(session.Folder)); break;
+            case TrayCommand.Downloads: Run(() => FileShell.Open(session.Folder)); break;
             case TrayCommand.PauseAll: Queue.PauseAll(); break;
             case TrayCommand.ResumeAll: Queue.ResumeAll(); break;
             case TrayCommand.ClearFinished: Queue.ClearFinished(); break;
@@ -180,7 +180,7 @@ internal sealed class Surfaces : IDisposable
         if (session.Jobs.FirstOrDefault(j => j.Id == id) is not { } job) return;
         if (job.FilePath is { } path && File.Exists(path))
         {
-            Run(() => Explorer.Reveal(path));
+            Run(() => FileShell.Reveal(path));
             return;
         }
         ShowWindow();
