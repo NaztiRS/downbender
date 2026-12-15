@@ -43,9 +43,9 @@ internal static partial class Tests
 
     public static async Task Main(string[] args)
     {
+        var ui = HeadlessUnitTestSession.StartNew(typeof(Tests));
         try
         {
-            using var ui = HeadlessUnitTestSession.StartNew(typeof(Tests));
             // Resumed on the thread pool whatever the outcome: a failed check completes this task on
             // the session's own dispatcher thread, and disposing the session from there would wait
             // for that thread forever instead of reporting the failure.
@@ -82,7 +82,15 @@ internal static partial class Tests
                 Environment.ExitCode = 1;
             }
         }
-        finally { Directory.Delete(Root, recursive: true); }
+        finally
+        {
+            // Avalonia 11.3's StartNew can give the session a null dispatch task: the Task.Run that
+            // builds the session reads the variable that is assigned the same Task.Run's result. Dispose
+            // then throws NullReferenceException after every check has run, on some runs only.
+            try { ui.Dispose(); }
+            catch (NullReferenceException) { }
+            Directory.Delete(Root, recursive: true);
+        }
     }
 
     private static async Task TestWindow(string? preview)
