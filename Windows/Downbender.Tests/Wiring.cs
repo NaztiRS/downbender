@@ -1,0 +1,286 @@
+using System.Net;
+using System.Reflection;
+using System.Security.Cryptography;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Downbender;
+using Downbender.Core;
+using Velopack;
+using Velopack.Locators;
+using Velopack.Logging;
+using Velopack.Sources;
+
+// How the window uses the packaged tools and the two updaters: Downbender's own (Velopack) and yt-dlp's.
+internal static partial class Tests
+{
+    private static async Task TestWiring()
+    {
+        try
+        {
+            TestToolsLayout();
+            await TestEngineWiring();
+            await TestAppUpdateWiring();
+        }
+        catch (Exception error)
+        {
+            // The headless session can stall while unwinding, so report the failure right away.
+            Console.WriteLine("FAIL  " + error.Message);
+            throw;
+        }
+        finally
+        {
+            foreach (var window in Opened.Where(w => w.IsVisible)) Close(window);
+        }
+    }
+
+    private static MainWindow OpenUpdates(Session session, AppUpdater? app, EngineUpdater? engine, string? path = null, bool live = false)
+    {
+        var window = new MainWindow(session, path, null, app, engine) { Live = live };
+        Opened.Add(window);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static string NoticeText(Window window) =>
+        Control<Border>(window, "Notice").IsVisible ? Control<TextBlock>(window, "Message").Text ?? "" : "";
+
+    private static List<string?> DialogButtons(Window window) =>
+        window.OwnedWindows.Single().GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).ToList();
+
+    private static async Task<bool> Until(Func<bool> condition, int milliseconds = 15000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(milliseconds);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) return false;
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+        return true;
+    }
+
+    private static MediaClient MediaOf(MainWindow window) =>
+        (MediaClient)typeof(MainWindow).GetField("media", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+
+    // The layout scripts/bundle-windows.py builds: yt-dlp's directory build unpacked into tools.
+    private static void TestToolsLayout()
+    {
+        string tools = Path.Combine(Root, "layout", "tools"), exe = OperatingSystem.IsWindows() ? ".exe" : "";
+        Directory.CreateDirectory(Path.Combine(tools, "_internal"));
+        foreach (var tool in new[] { "yt-dlp", "deno", "ffmpeg", "ffprobe" }) File.WriteAllText(Path.Combine(tools, tool + exe), "");
+        var media = new MediaClient(tools);
+        var args = media.Arguments(new Download
+        {
+            Title = "Clip", Folder = Root, Url = Links.Parse("https://example.org/watch"), Format = new(Output.Video)
+        });
+        Check(media.YtDlp == Path.Combine(tools, "yt-dlp" + exe) && MediaClient.BundledYtDlp(tools) == media.YtDlp
+            && args[args.IndexOf("--ffmpeg-location") + 1] == tools
+            && args[args.IndexOf("--js-runtimes") + 1] == "deno:" + Path.Combine(tools, "deno" + exe),
+            "Find yt-dlp, Deno and FFmpeg where the Windows package puts them");
+        Check(MainWindow.Tools == Path.Combine(AppContext.BaseDirectory, "tools"), "Look for the tools beside Downbender.exe");
+        Check(!MainWindow.MissingTools(tools) && MainWindow.MissingTools(Path.Combine(Root, "layout", "nowhere")),
+            "Notice when the tools are missing, as when Downbender.exe is opened from inside the ZIP");
+    }
+
+    private static async Task TestEngineWiring()
+    {
+        var feed = new EngineFeed();
+        string root = Path.Combine(Root, "engine-wiring");
+        string bundled = UpdaterBundled(root, "2026.12.12");
+        var engine = UpdaterEngine(bundled, root, feed, new UpdaterClock());
+        var window = OpenUpdates(new Session { Accepted = true, Folder = Root }, null, engine);
+        var media = MediaOf(window);
+        Check(media.YtDlp == bundled, "Start yt-dlp from the package until an update is installed");
+
+        Click(Control<Button>(window, "UpdatesButton"));
+        Dispatcher.UIThread.RunJobs();
+        string text = window.DescribeUpdates();
+        Check(DialogTitle(window) == "Updates" && DialogButtons(window).SequenceEqual(["Close", "Update yt-dlp"])
+            && text.Contains("Updates need the installed app") && text.Contains("yt-dlp") && text.Split('\n').Length == 2,
+            "Updates shows both versions and offers a yt-dlp update in a copy that was not installed");
+
+        feed.Publish("2026.12.20", UpdaterEngineZip("2026.12.20"));
+        Click(ButtonIn(window.OwnedWindows.Single(), "Update yt-dlp"));
+        Check(await Until(() => NoticeText(window) == "yt-dlp is now version 2026.12.20. New downloads use it."),
+            "Update yt-dlp from the Updates dialog and say what new downloads use");
+        Check(media.YtDlp == engine.ExecutablePath && media.YtDlp != bundled && engine.UsesUpdatedEngine,
+            "Start the next yt-dlp process from the updated engine");
+        Check(window.DescribeUpdates().Contains("yt-dlp 2026.12.20  ·  updated  ·  checked today at"),
+            "Show the updated yt-dlp version and when it was checked");
+
+        feed.Status = HttpStatusCode.Forbidden;
+        await window.UpdateEngineAsync();
+        Check(NoticeText(window) == "yt-dlp was not updated. GitHub is limiting requests from this network. Try again later. "
+            + "Downloads keep using version 2026.12.20.", "Explain a failed yt-dlp update and which version stays in use");
+        Check(media.YtDlp == engine.ExecutablePath && engine.UsesUpdatedEngine, "Keep the working engine after a failed update");
+        feed.Status = HttpStatusCode.OK;
+        await window.UpdateEngineAsync();
+        Check(NoticeText(window) == "yt-dlp 2026.12.20 is the latest version.", "Report a yt-dlp that is already current");
+        Close(window);
+
+        // A window with a saved queue is not the app by itself: tests open such windows, and on
+        // Windows they must leave the machine's update checks and browser connection alone.
+        var idle = UpdaterEngine(UpdaterBundled(Path.Combine(Root, "engine-not-live"), "2026.12.12"),
+            Path.Combine(Root, "engine-not-live"), feed, new UpdaterClock());
+        feed.Requests.Clear();
+        window = OpenUpdates(new Session { Accepted = true, Folder = Root }, null, idle, Path.Combine(Root, "not-live.json"));
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+        Check(!window.Live && feed.Requests.Count == 0 && !idle.UsesUpdatedEngine,
+            "Start no update check or browser connection from a window the app did not open");
+        Close(window);
+
+        // The app's own window starts these checks when it opens. On Windows a live window would
+        // also take over the machine's browser connection, so there they are started directly.
+        var automatic = UpdaterEngine(UpdaterBundled(Path.Combine(Root, "engine-automatic"), "2026.12.12"),
+            Path.Combine(Root, "engine-automatic"), feed, new UpdaterClock());
+        bool live = !OperatingSystem.IsWindows();
+        window = OpenUpdates(new Session { Accepted = true, Folder = Root }, null, automatic, Path.Combine(Root, "live.json"), live);
+        if (!live) window.StartUpdateChecks();
+        Check(await Until(() => automatic.UsesUpdatedEngine) && MediaOf(window).YtDlp == automatic.ExecutablePath
+            && NoticeText(window) == "", "Update yt-dlp in the background when Downbender opens, without a message");
+        Close(window);
+    }
+
+    private static async Task TestAppUpdateWiring()
+    {
+        // TestVelopackLocator stands in for an installation and records Velopack's exit instead of
+        // exiting. Update.exe is played by a shell script, so this runs where scripts are executable.
+        if (OperatingSystem.IsWindows()) return;
+        string root = Path.Combine(Root, "velopack"), current = Path.Combine(root, "current"), packages = Path.Combine(root, "packages");
+        Directory.CreateDirectory(current);
+        Directory.CreateDirectory(packages);
+        string updater = Path.Combine(root, "Update.exe"), calls = updater + ".args";
+        File.WriteAllText(updater, "#!/bin/sh\necho \"$@\" >> \"$0.args\"\n");
+        File.SetUnixFileMode(updater, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var feed = new AppFeed();
+        (AppUpdater, TestVelopackLocator) Install()
+        {
+            var locator = new TestVelopackLocator("NaztiRS.Downbender", "1.9.1", packages, current, root, updater, "win",
+                NullVelopackLogger.Instance, null!, Path.Combine(current, "Downbender.exe"));
+            return (new AppUpdater(new UpdateManager(feed, null, locator)), locator);
+        }
+
+        var (app, locator) = Install();
+        var session = new Session { Accepted = true, Folder = Root };
+        var window = OpenUpdates(session, app, null);
+        var bar = Control<Border>(window, "UpdateBar");
+        Check(!bar.IsVisible && window.DescribeUpdates() == "Downbender 1.9.1  ·  Checks for updates once a day.\nyt-dlp  ·  bundled with Downbender",
+            "Show the installed version while no update is waiting");
+        await window.CheckAppAsync();
+        Check(NoticeText(window) == "Downbender 1.9.1 is up to date." && !bar.IsVisible, "Report an up-to-date Downbender");
+        feed.Fail = true;
+        await window.CheckAppAsync();
+        Check(NoticeText(window) == "Couldn't check for Downbender updates. GitHub could not be reached.",
+            "Explain a failed check for Downbender updates");
+        feed.Fail = false;
+
+        feed.Version = "1.10.0";
+        feed.Hold = new();
+        Click(Control<Button>(window, "UpdatesButton"));
+        Dispatcher.UIThread.RunJobs();
+        Check(DialogButtons(window).SequenceEqual(["Close", "Check for updates"]), "Offer a manual check in an installed copy");
+        Click(ButtonIn(window.OwnedWindows.Single(), "Check for updates"));
+        var text = Control<TextBlock>(window, "UpdateText");
+        Check(await Until(() => bar.IsVisible && text.Text?.StartsWith("Downloading Downbender 1.10.0…") == true)
+            && !Control<Button>(window, "RestartButton").IsVisible, "Show the download of a new version in the update bar");
+        feed.Hold.SetResult();
+        Check(await Until(() => Control<Button>(window, "RestartButton").IsVisible)
+            && text.Text == "Downbender 1.10.0 is ready  ·  It installs when you close the app" && app.IsReadyToApply,
+            "Offer the restart once the new version is downloaded");
+        Check(await Until(() => NoticeText(window) == ""), "Let the update bar replace the checking message");
+
+        Click(Control<Button>(window, "LaterButton"));
+        Check(!bar.IsVisible, "Later hides the update bar");
+        Click(Control<Button>(window, "UpdatesButton"));
+        Dispatcher.UIThread.RunJobs();
+        Check(DialogButtons(window).SequenceEqual(["Close", "Restart to update"])
+            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.10.0 is ready and installs when you close the app."),
+            "Updates offers the restart while an update waits");
+        window.OwnedWindows.Single().KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        await Settle();
+
+        var job = Stored("Long video", TransferState.Active);
+        session.Jobs.Add(job);
+        var restart = window.RestartAsync();
+        Dispatcher.UIThread.RunJobs();
+        Check(DialogTitle(window) == "Restart to finish updating?" && DialogButtons(window).Contains("Restart (pauses 1 download)"),
+            "Ask before a restart pauses downloads");
+        window.OwnedWindows.Single().KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        await restart;
+        Check(window.IsVisible && job.IsActive && !File.Exists(calls), "Enter keeps Downbender open with its downloads");
+
+        bool closed = false;
+        window.Closed += (_, _) => closed = true;
+        restart = window.RestartAsync();
+        Dispatcher.UIThread.RunJobs();
+        Click(ButtonIn(window.OwnedWindows.Single(), "Restart (pauses 1 download)"));
+        await restart;
+        Check(await Until(() => closed) && job.IsPaused, "Pause downloads and close before restarting");
+        Check(await Until(() => File.Exists(calls)) && File.ReadAllText(calls) is var call
+            && call.Contains("apply") && call.Contains("NaztiRS.Downbender-1.10.0-full.nupkg") && !call.Contains("--norestart")
+            && locator.ExitCode == 0, "Hand the update to Velopack, which restarts Downbender");
+
+        // A normal exit with a downloaded update installs it silently, without starting the app again.
+        File.Delete(calls);
+        (app, locator) = Install();
+        window = OpenUpdates(new Session { Accepted = true, Folder = Root }, app, null);
+        await window.CheckAppAsync();
+        Close(window);
+        Check(await Until(() => File.Exists(calls)) && File.ReadAllText(calls) is var exit
+            && exit.Contains("--silent") && exit.Contains("--norestart") && locator.ExitCode == null,
+            "Install a downloaded update silently when Downbender closes");
+
+        // Signing out or shutting down leaves the update for the next exit. Avalonia 11 reports
+        // Windows' WM_QUERYENDSESSION as ApplicationShutdown; OSShutdown is never passed there.
+        foreach (var reason in new[] { WindowCloseReason.ApplicationShutdown, WindowCloseReason.OSShutdown })
+        {
+            File.Delete(calls);
+            (app, _) = Install();
+            window = OpenUpdates(new Session { Accepted = true, Folder = Root }, app, null);
+            await window.CheckAppAsync();
+            Check(app.IsReadyToApply && !window.KeepOpenWhileStopping(reason), $"Let Windows sign out with an update waiting ({reason})");
+            Close(window);
+            await Task.Delay(300);
+            Check(!File.Exists(calls), $"Don't start Velopack's updater while Windows signs out ({reason})");
+        }
+    }
+
+    /// <summary>A release feed with at most one full package, the way Velopack reads GitHub Releases.</summary>
+    private sealed class AppFeed : IUpdateSource
+    {
+        private static readonly byte[] Package = "Downbender package"u8.ToArray();
+        public string? Version { get; set; }
+        public bool Fail { get; set; }
+        public TaskCompletionSource? Hold { get; set; }
+
+        public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel,
+            Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
+        {
+            if (Fail) throw new HttpRequestException("GitHub could not be reached.");
+            VelopackAsset[] assets = Version == null ? [] :
+            [
+                new()
+                {
+                    PackageId = appId!, Version = SemanticVersion.Parse(Version), Type = VelopackAssetType.Full,
+                    FileName = $"{appId}-{Version}-full.nupkg", SHA1 = Convert.ToHexString(SHA1.HashData(Package)),
+                    SHA256 = Convert.ToHexString(SHA256.HashData(Package)), Size = Package.Length
+                }
+            ];
+            return Task.FromResult(new VelopackAssetFeed { Assets = assets });
+        }
+
+        public async Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile,
+            Action<int> progress, CancellationToken cancelToken = default)
+        {
+            progress(50);
+            if (Hold is { } hold) await hold.Task.WaitAsync(cancelToken);
+            await File.WriteAllBytesAsync(localFile, Package, cancelToken);
+            progress(100);
+        }
+    }
+}

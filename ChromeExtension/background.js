@@ -47,7 +47,8 @@ async function sendToDownbender(message, tabId) {
     });
     if (!response?.ok) throw new Error(response?.message || "Downbender did not accept the link.");
     await showBadge(tabId, "✓", "#67D391");
-    return { ok: true, confirmed: response.confirmed !== false };
+    // The Windows app reviews each link before queueing it. The macOS hosts never send `review`.
+    return { ok: true, confirmed: response.confirmed !== false, review: response.review === true };
   } catch (error) {
     await showBadge(tabId, "!", "#FF6B6B");
     return {

@@ -7,12 +7,13 @@
 <p align="center"><em>The last download master.</em></p>
 
 <p align="center">
-  A native download manager for macOS with no Downbender account. Bring videos,<br>
+  A download manager for macOS and Windows with no Downbender account. Bring videos,<br>
   playlists, audio, and direct files into one persistent queue.
 </p>
 
 <p align="center">
-  <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg"><strong>Download the latest DMG</strong></a>
+  <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg"><strong>Download for macOS</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe"><strong>Download for Windows</strong></a>
   · <a href="https://naztirs.github.io/downbender/">Website</a>
   · <a href="https://github.com/NaztiRS/downbender/releases">Releases</a>
 </p>
@@ -21,6 +22,7 @@
   <a href="https://github.com/NaztiRS/downbender/actions/workflows/ci.yml"><img src="https://github.com/NaztiRS/downbender/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/NaztiRS/downbender/releases/latest"><img src="https://img.shields.io/github/v/release/NaztiRS/downbender?color=66D9FF&label=release" alt="Latest release"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/macOS-26%2B%20Apple%20Silicon-080808" alt="Supported platform: macOS 26+ on Apple Silicon"></a>
+  <a href="#windows"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-080808" alt="Supported platform: Windows 10 and 11 on x64"></a>
   <a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NaztiRS/downbender?color=66D9FF" alt="License: GPLv3"></a>
 </p>
@@ -32,6 +34,93 @@
 Downbender saves video at the quality you choose, extracts MP3, M4A, or Opus audio,
 and downloads direct files as-is. It is powered by
 [yt-dlp](https://github.com/yt-dlp/yt-dlp), with FFmpeg and Deno bundled inside the app.
+
+## Windows
+
+Downbender for Windows is a separate .NET 10 and Avalonia app for Windows 10 and 11 on x64.
+It includes the .NET runtime, yt-dlp, FFmpeg and Deno, and installs for your Windows account
+only, without administrator rights.
+
+1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe)**
+   and open it.
+2. The installer is not code-signed yet. If your browser says the file isn't commonly
+   downloaded, keep it (in Edge: **···** → **Keep** → **Show more** → **Keep anyway**).
+   When you open it, Microsoft Defender SmartScreen may show **Windows protected your PC**.
+   If you downloaded it from this repository, click **More info**, then **Run anyway**.
+   You only need to do this once: updates install without it.
+3. Downbender installs itself and opens. Find it later in the Start menu or on the desktop.
+
+Downbender keeps itself up to date from this repository's releases: new versions download in
+the background and install when you restart or close the app. yt-dlp, which sites break most
+often, updates separately once a day and is checked against yt-dlp's official SHA-256 checksums.
+Click **Updates** to see which versions you have, check for a new Downbender, or update yt-dlp
+right away.
+
+On Windows 11 with **Smart App Control** turned on, Windows may block Downbender because it is
+not code-signed yet, and Smart App Control offers no way to run it anyway.
+
+**Portable alternative** — Download
+**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Portable.zip)**,
+right-click it and choose **Extract All**, then open **Downbender.exe** in the extracted folder.
+Keep the folder together. The portable copy also updates itself and does not appear in Settings.
+
+**Uninstall** — In **Settings → Apps → Installed apps** (**Apps & features** on Windows 10),
+find **Downbender** and choose **Uninstall**. This also removes the yt-dlp updates and the
+browser connection; remove **Downbender Companion** from your browser yourself. The queue stays in
+`%LOCALAPPDATA%\Downbender`; delete that folder to remove it too.
+
+### Using Downbender on Windows
+
+Paste one or more HTTP(S) links and press **Enter**. Review the file or choose the media format
+and destination, then click **Download**.
+
+The Windows app supports video quality selection, MP3/M4A/Opus, creator subtitles, playlist
+selection, direct files, Explorer reveal and 1–4 concurrent downloads. The queue is stored
+in `%LOCALAPPDATA%\Downbender\queue.json`, including source URLs and output paths.
+Unfinished downloads reopen paused. Resume reuses partial data when the source supports it.
+Opening Downbender again from the Start menu or the desktop brings the open window to the front.
+
+**Optional Chrome or Edge integration** — Click **Browser extension → Connect**. Downbender
+registers its helper for your Windows account, opens its `ChromeExtension` folder and copies the
+folder's path. In `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click
+**Load unpacked** and select that folder. The installed app keeps it inside `AppData`, which
+Windows hides: if the folder picker doesn't show it, paste the copied path into the **Folder**
+box and click **Select Folder**. Keep Downbender open to receive links: Downbender comes to the
+front and opens the review, links sent while another review is open wait their turn, and links
+that arrive while you are typing in the link box are added below your text. After Downbender
+updates, click **Reload** on **Downbender Companion** in the extensions page.
+
+### Build and test the Windows app
+
+From the repository root, use the .NET SDK version in `global.json` (releases and CI build with
+exactly that one) and Python 3.11+ on Windows, macOS or Linux. Use `python3` on systems where that
+is the Python command.
+
+```sh
+dotnet run --project Windows/Downbender.Tests -c Release
+python scripts/bundle-windows.py
+```
+
+The script downloads pinned tools, checks their SHA-256 digests, publishes the app and packs it
+with [Velopack](https://velopack.io) (`vpk`, a local .NET tool in `Windows/.config`), which can
+build the Windows installer on macOS and Linux too. The installer, the portable ZIP and the update
+packages land in `.build/windows/dist`. Add `--no-pack` to stop after the app folder in
+`.build/windows/Downbender`.
+
+On Windows, run the additional local HTTP and real media engine checks after packaging. Close
+Downbender first: these checks use the same browser connection as the app.
+
+```powershell
+dotnet run --project Windows/Downbender.Tests -c Release -- .build/preview.png .build/windows/Downbender/tools
+```
+
+`pnpm release` builds the Windows files with the macOS ones and attaches them to the same
+GitHub release (see `scripts/release-windows.sh`).
+
+The rest of this guide describes the **macOS** app. The Windows app does not yet include the
+clipboard watcher, browser cookie import, custom naming templates, queue reordering, queue
+filters, notifications, a tray icon like the macOS menu bar item, or the extension for Safari,
+Brave and Chromium (on Windows it works in Chrome and Edge).
 
 ## Highlights
 
@@ -237,7 +326,7 @@ With [pnpm](https://pnpm.io) installed, every task is one short command:
 | `pnpm format` | Apply SwiftFormat fixes in place |
 | `pnpm bundle` | Build `Downbender.app` |
 | `pnpm dmg` | Build the distributable DMG and self-updater zip |
-| `pnpm release` | Maintainers: test, package, tag, publish a release, and push the cask update |
+| `pnpm release` | Maintainers: test, package for macOS and Windows, tag, publish a release, and push the cask update |
 | `pnpm cask` | Maintainers: sync and push the Homebrew cask for the published release |
 | `pnpm binaries` | Download yt-dlp, FFmpeg, and Deno for first-time setup |
 
@@ -258,3 +347,6 @@ tool. Downbender does not circumvent DRM.
 ## License
 
 GPLv3—see [LICENSE](LICENSE). Bundled third-party components are listed in [NOTICE](NOTICE).
+Each release that includes the Windows app also carries the source code of its FFmpeg build
+(`ffmpeg-9.1.tar.xz`); [NOTICE](NOTICE) includes a written offer for the rest of its
+corresponding source.

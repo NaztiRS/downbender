@@ -91,3 +91,15 @@ test("Safari rejects unsupported URLs before native messaging", async () => {
   assert.equal(result.ok, false);
   assert.equal(host.requests.length, 0);
 });
+
+test("Windows review responses pass through; hosts without the field keep the old result", async () => {
+  const windows = background({ response: { ok: true, confirmed: false, review: true } });
+  const pending = await windows.send({ url: "https://example.com/video" });
+  assert.equal(pending.ok, true);
+  assert.equal(pending.confirmed, false);
+  assert.equal(pending.review, true);
+  const mac = background({ response: { ok: true } });
+  const added = await mac.send({ url: "https://example.com/video" });
+  assert.notEqual(added.confirmed, false);
+  assert.equal(added.review, false);
+});

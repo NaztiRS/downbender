@@ -21,3 +21,12 @@ Downbender*.zip
 # Stray images dropped at repo root (icon experiments etc.) stay untracked
 /*.png
 node_modules/
+
+# Windows desktop builds
+Windows/**/bin/
+Windows/**/obj/
+__pycache__/
+
+# Unpacked Windows test builds dropped at the repo root (ffmpeg.exe and ffprobe.exe
+# exceed GitHub's 100 MB limit, and release.sh needs a clean tree)
+/Downbender/

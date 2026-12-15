@@ -1,11 +1,71 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # The SDK pinned in global.json: the one releases are built with (scripts/release-windows.sh
+      # checks it), so the .NET runtime bundled into the app is the one tested here.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Cache the pinned tool downloads
+        uses: actions/cache@v4
+        with:
+          path: .build/windows/cache
+          key: windows-tools-${{ hashFiles('scripts/bundle-windows.py') }}
+      - name: Test the packaging script
+        run: python -m unittest discover -s scripts -p "*_test.py"
+      - name: Test the app
+        run: dotnet run --project Windows/Downbender.Tests -c Release
+      - name: Build the installer and portable ZIP
+        # Test builds use their own Velopack channel and version, so a copy installed for
+        # testing never replaces itself with a published release.
+        run: python scripts/bundle-windows.py --prerelease "ci.${{ github.run_number }}" --channel ci
+      - name: Install with Setup.exe, test the installed app, uninstall
+        shell: pwsh
+        run: |
+          $setup = Start-Process (Resolve-Path '.build/windows/dist/Downbender-win-Setup.exe') -ArgumentList '--silent' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Setup.exe failed with exit code $($setup.ExitCode)" }
+          $root = Join-Path $env:LOCALAPPDATA 'NaztiRS.Downbender'
+          $app = Join-Path $root 'current'
+          if (!(Test-Path "$app/Downbender.exe")) { throw 'Setup.exe did not install Downbender' }
+          if (!(Test-Path "$app/tools/_internal")) { throw 'The yt-dlp directory build is missing' }
+          # Process.Start keeps the process handle, so ExitCode stays readable after the app exits.
+          # Start-Process -PassThru without -Wait does not, and its ExitCode can come back empty.
+          $process = [System.Diagnostics.Process]::Start((Join-Path $app 'Downbender.exe'), '--smoke-test')
+          if (!$process.WaitForExit(30000) -or $process.ExitCode -ne 0) { throw 'Startup check failed' }
+          & "$app/tools/deno.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'Deno failed' }
+          & "$app/tools/yt-dlp.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'yt-dlp failed' }
+          dotnet run --project Windows/Downbender.Tests -c Release --no-build -- .build/preview.png "$app/tools"
+          if ($LASTEXITCODE -ne 0) { throw 'Checks with the installed tools failed' }
+          $uninstall = Start-Process (Join-Path $root 'Update.exe') -ArgumentList 'uninstall', '--silent' -PassThru -Wait
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path "$app/Downbender.exe")) { throw 'Uninstall failed' }
+      # Test builds for maintainers only: never from pull requests, and users get releases.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: Downbender-windows-test-${{ github.run_number }}
+          path: |
+            .build/windows/dist/Downbender-win-Setup.exe
+            .build/windows/dist/Downbender-win-Portable.zip
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
   lint:
     runs-on: macos-26
     steps:

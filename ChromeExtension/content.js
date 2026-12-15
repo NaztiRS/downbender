@@ -676,7 +676,9 @@
         mediaURL: /^https?:/i.test(video.currentSrc || "") ? video.currentSrc : null,
       });
       if (!response?.ok) throw new Error(response?.message || "Could not reach Downbender.");
-      if (response.confirmed === false) {
+      if (response.review === true) {
+        setFeedback("sent", "Review in app", "Choose the format in Downbender to start the download");
+      } else if (response.confirmed === false) {
         setFeedback("sent", "Sent", "Link sent to Downbender");
       } else {
         setFeedback("sent", "Added", "Video added to Downbender");

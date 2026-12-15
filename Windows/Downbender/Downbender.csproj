@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>App.ico</ApplicationIcon>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Downbender.Core/Downbender.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <!-- Keep in step with vpk in Windows/.config/dotnet-tools.json and VELOPACK_VERSION in scripts/bundle-windows.py. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <AvaloniaResource Include="App.ico" />
+    <InternalsVisibleTo Include="Downbender.Tests" />
+  </ItemGroup>
+</Project>

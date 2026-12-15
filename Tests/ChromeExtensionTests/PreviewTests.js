@@ -90,6 +90,15 @@ test("Safari delivery does not claim that the app confirmed enqueue", async (t) 
   assert.match(page.button.textContent, /Sent/);
 });
 
+test("a link waiting for review in the Windows app is not reported as added", async (t) => {
+  const page = previewPage(t);
+  page.window.chrome.runtime.sendMessage = async () => ({ ok: true, confirmed: false, review: true });
+  await page.download();
+  assert.equal(page.button.title, "Choose the format in Downbender to start the download");
+  assert.match(page.button.textContent, /Review in app/);
+  assert.doesNotMatch(page.button.textContent, /Added/);
+});
+
 test("reinjecting the detector in the same document keeps one usable overlay", async (t) => {
   const page = previewPage(t);
   page.window.eval(fs.readFileSync(path.join(extension, "content.js"), "utf8"));
