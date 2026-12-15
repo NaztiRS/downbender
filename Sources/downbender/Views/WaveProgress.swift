@@ -1,3 +1,4 @@
+import DownbenderCore
 import SwiftUI
 
 /// Flat progress treatment. Indeterminate and finalizing motion stays active unless paused.
@@ -37,7 +38,7 @@ struct WaveProgress: View {
         }
         .frame(height: height)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Download progress")
+        .accessibilityLabel(L("Download progress"))
         .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(accessibilityTraits)
         .task(id: motionConfiguration) {
@@ -93,18 +94,18 @@ struct WaveProgress: View {
 
     private var accessibilityValue: String {
         if dimmed {
-            guard let fraction else { return "Paused" }
-            return "Paused, \(percentage(for: fraction)) percent"
+            guard let fraction else { return L("Paused") }
+            return L("Paused, {0} percent", percentage(for: fraction))
         }
         if pulsing {
-            return "Finalizing"
+            return L("Finalizing")
         }
         guard let fraction else {
-            return "In progress, percentage unavailable"
+            return L("In progress, percentage unavailable")
         }
 
         let clamped = max(0, min(1, fraction))
-        return clamped == 1 ? "Complete" : "\(percentage(for: clamped)) percent"
+        return clamped == 1 ? L("Complete") : L("{0} percent", percentage(for: clamped))
     }
 
     private var accessibilityTraits: AccessibilityTraits {

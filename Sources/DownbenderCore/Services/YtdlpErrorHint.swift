@@ -23,7 +23,7 @@ public enum YtdlpErrorHint {
         // YouTube's anti-bot gate: the fix is to read cookies from a browser (a Settings option).
         if lower.contains("not a bot") || lower.contains("sign in to confirm") || lower.contains("cookies-from-browser") {
             return Hint(
-                message: "YouTube wants you to sign in. Pick your browser under “Browser cookies”, then try again.",
+                message: L("YouTube wants you to sign in. Pick your browser under “Browser cookies”, then try again."),
                 suggestedAction: .openSettings
             )
         }
@@ -32,9 +32,7 @@ public enum YtdlpErrorHint {
         // matching and has to be added again.
         if lower.contains("operation not permitted") {
             return Hint(
-                message: "macOS blocked Downbender from a protected file (Safari cookies need this). "
-                    + "Turn on Downbender in System Settings → Privacy & Security → Full Disk Access — "
-                    + "if it's already on, remove it with − and add it again — then reopen Downbender.",
+                message: L("macOS blocked Downbender from a protected file (Safari cookies need this). Turn on Downbender in System Settings → Privacy & Security → Full Disk Access — if it's already on, remove it with − and add it again — then reopen Downbender."),
                 suggestedAction: .openFullDiskAccess
             )
         }
@@ -44,7 +42,7 @@ public enum YtdlpErrorHint {
             || lower.contains("temporary failure in name resolution") || lower.contains("name or service not known")
             || lower.contains("getaddrinfo") {
             return Hint(
-                message: "Couldn't reach the server — a network or DNS hiccup. Check your connection (and VPN, if any), then try again."
+                message: L("Couldn't reach the server — a network or DNS hiccup. Check your connection (and VPN, if any), then try again.")
             )
         }
         return nil
@@ -71,6 +69,9 @@ public enum YtdlpErrorHint {
             "ffmpeg not found",
             "ffprobe not found",
             "no format selected",
+            // Downbender's own messages, as shown in the language in use.
+            L("This looks like a web page, not a video or a downloadable file.").lowercased(),
+            L("No format selected.").lowercased(),
         ]
         return !unrelatedFailures.contains(where: lower.contains)
     }

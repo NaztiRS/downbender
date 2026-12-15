@@ -29,9 +29,9 @@ public enum SafariSigningError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .notAppleIntermediate:
-            "The bundled Apple certificate does not match Apple's published file."
+            L("The bundled Apple certificate does not match Apple's published file.")
         case .importFailed(let details):
-            "Could not add Apple's certificate to your keychain. \(details)"
+            L("Could not add Apple's certificate to your keychain. {0}", details)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }

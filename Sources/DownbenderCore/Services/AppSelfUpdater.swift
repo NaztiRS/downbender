@@ -10,19 +10,19 @@ public enum SelfUpdateError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .badStatus(let code):
-            return "GitHub returned HTTP \(code)."
+            return L("GitHub returned HTTP {0}.", code)
         case .extractionFailed(let stderr):
             let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? "Couldn't extract the update." : trimmed
+            return trimmed.isEmpty ? L("Couldn't extract the update.") : trimmed
         case .appNotFoundInArchive:
-            return "The downloaded update doesn't contain the app."
+            return L("The downloaded update doesn't contain the app.")
         case .bundleMismatch(let expected, let found):
-            return "The downloaded app is \(found ?? "unidentified"), expected \(expected)."
+            return L("The downloaded app is {0}, expected {1}.", found ?? L("unidentified"), expected)
         case .invalidCodeSignature(let details):
             let trimmed = details.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty
-                ? "The downloaded app has an invalid code signature."
-                : "The downloaded app has an invalid code signature: \(trimmed)"
+                ? L("The downloaded app has an invalid code signature.")
+                : L("The downloaded app has an invalid code signature: {0}", trimmed)
         }
     }
 }

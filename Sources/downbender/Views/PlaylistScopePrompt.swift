@@ -1,3 +1,4 @@
+import DownbenderCore
 import SwiftUI
 
 /// A pasted watch link that also carries a playlist (`v=` + `list=`): ask which one the user meant.
@@ -9,17 +10,17 @@ struct PlaylistScopePrompt: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("This link is part of a playlist", systemImage: "music.note.list")
+            Label(L("This link is part of a playlist"), systemImage: "music.note.list")
                 .font(.headline)
                 .foregroundStyle(Theme.accent)
             Text(url).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             HStack {
                 Spacer()
-                Button("Cancel", action: onDismiss)
+                Button(L("Cancel"), action: onDismiss)
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
-                Button("Only this video", action: onVideo)
-                Button("Whole playlist", action: onPlaylist)
+                Button(L("Only this video"), action: onVideo)
+                Button(L("Whole playlist"), action: onPlaylist)
                     .buttonStyle(WaveButtonStyle())
             }
         }

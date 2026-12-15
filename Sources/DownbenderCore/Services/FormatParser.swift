@@ -21,7 +21,7 @@ public enum FormatParser {
                 durationSeconds: entry.duration
             )
         }
-        return PlaylistProbe(title: raw.title ?? "Playlist", entries: entries)
+        return PlaylistProbe(title: raw.title ?? L("Playlist"), entries: entries)
     }
 
     /// Flat entries may omit `url`; for YouTube the id is enough to rebuild it.

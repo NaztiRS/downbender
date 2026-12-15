@@ -25,16 +25,16 @@ public enum DownloadFormat: Hashable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .maximumVideo: return "Maximum available"
+        case .maximumVideo: return L("Maximum available")
         case .video(let h):
             switch h {
             case 2160: return "2160p (4K)"
             case 4320: return "4320p (8K)"
             default: return "\(h)p"
             }
-        case .audioMP3: return "Extract MP3"
-        case .audioM4A: return "Extract M4A"
-        case .audioOpus: return "Extract Opus"
+        case .audioMP3: return L("Extract MP3")
+        case .audioM4A: return L("Extract M4A")
+        case .audioOpus: return L("Extract Opus")
         }
     }
 
@@ -55,7 +55,7 @@ public enum DownloadFormat: Hashable, Identifiable, Sendable {
         case .maximumVideo:
             return label
         case .video:
-            return "Up to \(label)"
+            return L("Up to {0}", label)
         case .audioMP3, .audioM4A, .audioOpus:
             return label
         }

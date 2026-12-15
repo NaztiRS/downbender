@@ -40,17 +40,17 @@ struct ErrorDetailSheet: View {
                 Label(hint.message, systemImage: "lightbulb.fill")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("Suggestion: \(hint.message)")
+                    .accessibilityLabel(L("Suggestion: {0}", hint.message))
             }
             if diagnosticsReport != nil {
                 Label(
-                    "Full URLs, local paths, and cookie details are removed. Nothing is sent automatically.",
+                    L("Full URLs, local paths, and cookie details are removed. Nothing is sent automatically."),
                     systemImage: "hand.raised.fill"
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(
-                    "Privacy: Full URLs, local paths, and cookie details are removed. Nothing is sent automatically."
+                    L("Privacy: Full URLs, local paths, and cookie details are removed. Nothing is sent automatically.")
                 )
             }
             ScrollView {
@@ -66,17 +66,17 @@ struct ErrorDetailSheet: View {
                         Button {
                             openSettings()
                         } label: {
-                            Label("Open Settings…", systemImage: "gearshape")
+                            Label(L("Open Settings…"), systemImage: "gearshape")
                         }
-                        .accessibilityHint("Choose a browser under Browser cookies, then try the download again")
+                        .accessibilityHint(L("Choose a browser under Browser cookies, then try the download again"))
                     }
                     if hint?.suggestedAction == .openFullDiskAccess {
                         Button {
                             NSWorkspace.shared.open(FullDiskAccess.settingsURL)
                         } label: {
-                            Label("Open Full Disk Access…", systemImage: "lock.open")
+                            Label(L("Open Full Disk Access…"), systemImage: "lock.open")
                         }
-                        .accessibilityHint("Turn on Downbender in Full Disk Access, then reopen it")
+                        .accessibilityHint(L("Turn on Downbender in Full Disk Access, then reopen it"))
                     }
 
                     if let engineRecoveryTitle, let onEngineRecovery {
@@ -85,7 +85,7 @@ struct ErrorDetailSheet: View {
                         } label: {
                             Label(engineRecoveryTitle, systemImage: "sparkles")
                         }
-                        .accessibilityHint("Retries this item with a different yt-dlp engine")
+                        .accessibilityHint(L("Retries this item with a different yt-dlp engine"))
                     }
                     Spacer()
                 }
@@ -95,22 +95,22 @@ struct ErrorDetailSheet: View {
                     Label(copyButtonTitle, systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
                 .accessibilityLabel(copyAccessibilityLabel)
-                .accessibilityValue(copied ? "Copied" : "")
+                .accessibilityValue(copied ? L("Copied") : "")
                 .accessibilityHint(copyAccessibilityHint)
 
                 if let onRetryWithDiagnostics {
                     Button {
                         onRetryWithDiagnostics()
                     } label: {
-                        Label("Retry with diagnostics", systemImage: "doc.text.magnifyingglass")
+                        Label(L("Retry with diagnostics"), systemImage: "doc.text.magnifyingglass")
                     }
                     .accessibilityHint(
-                        "Retries this item with detailed logging. Nothing is sent automatically."
+                        L("Retries this item with detailed logging. Nothing is sent automatically.")
                     )
                 }
 
                 Spacer()
-                Button("Close", action: onClose)
+                Button(L("Close"), action: onClose)
                     .keyboardShortcut(.cancelAction)
             }
         }
@@ -125,23 +125,23 @@ struct ErrorDetailSheet: View {
 
     private var copyButtonTitle: String {
         if diagnosticsReport != nil {
-            return copied ? "Diagnostics copied" : "Copy diagnostics"
+            return copied ? L("Diagnostics copied") : L("Copy diagnostics")
         }
-        return copied ? "Copied" : "Copy"
+        return copied ? L("Copied") : L("Copy")
     }
 
     private var copyAccessibilityLabel: String {
         if diagnosticsReport != nil {
-            return "Copy diagnostics"
+            return L("Copy diagnostics")
         }
-        return "Copy error"
+        return L("Copy error")
     }
 
     private var copyAccessibilityHint: String {
         if diagnosticsReport != nil {
-            return "Copies a privacy-safe diagnostics report to the clipboard"
+            return L("Copies a privacy-safe diagnostics report to the clipboard")
         }
-        return "Copies the full error message to the clipboard"
+        return L("Copies the full error message to the clipboard")
     }
 
     private func copyError() {

@@ -33,12 +33,12 @@ struct SettingsView: View {
 
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("DOWNBENDER")
+                            Text(verbatim: "DOWNBENDER")
                                 .font(.system(size: 19, weight: .semibold))
                                 .tracking(-0.3)
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Text("PREFERENCES")
+                            Text(L("PREFERENCES"))
                                 .commandMetadata()
                         }
 
@@ -46,10 +46,10 @@ struct SettingsView: View {
                             Circle()
                                 .fill(Theme.success)
                                 .frame(width: 6, height: 6)
-                            Text("DOWNLOAD CONTROL")
+                            Text(L("DOWNLOAD CONTROL"))
                                 .commandMetadata()
                             Spacer()
-                            Text("V\(Downbender.version)")
+                            Text(verbatim: "V\(Downbender.version)")
                                 .commandMetadata()
                         }
                     }
@@ -60,7 +60,7 @@ struct SettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 0) {
                     Stepper(value: $model.maxConcurrent, in: 1...4) {
-                        Label("Simultaneous downloads: \(model.maxConcurrent)", systemImage: "square.stack.3d.up.fill")
+                        Label(L("Simultaneous downloads: {0}", model.maxConcurrent), systemImage: "square.stack.3d.up.fill")
                     }
                     .onChange(of: model.maxConcurrent) { _, newValue in model.queue.setMaxConcurrent(newValue) }
                     .commandRow()
@@ -72,11 +72,11 @@ struct SettingsView: View {
                             Text(model.destination.lastPathComponent)
                                 .lineLimit(1)
                                 .foregroundStyle(Theme.muted)
-                            Button("Change…") { pickDownloadFolder() }
+                            Button(L("Change…")) { pickDownloadFolder() }
                                 .buttonStyle(CommandButtonStyle(.secondary))
                         }
                     } label: {
-                        Label("Download folder", systemImage: "folder")
+                        Label(L("Download folder"), systemImage: "folder")
                     }
                     .commandRow()
 
@@ -84,7 +84,7 @@ struct SettingsView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Picker(selection: $model.defaultQuality) {
-                            Text("Ask every time").tag(DownloadFormat?.none)
+                            Text(L("Ask every time")).tag(DownloadFormat?.none)
                             Divider()
                             Text(DownloadFormat.maximumVideo.preferenceLabel)
                                 .tag(DownloadFormat?.some(.maximumVideo))
@@ -106,13 +106,13 @@ struct SettingsView: View {
                                     .tag(DownloadFormat?.some(format))
                             }
                         } label: {
-                            Label("Default quality", systemImage: "slider.horizontal.3")
+                            Label(L("Default quality"), systemImage: "slider.horizontal.3")
                         }
 
                         Text(defaultQualityDetail)
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
-                            .accessibilityLabel("Default quality details")
+                            .accessibilityLabel(L("Default quality details"))
                             .accessibilityValue(defaultQualityDetail)
                     }
                     .commandRow()
@@ -121,8 +121,8 @@ struct SettingsView: View {
 
                     Toggle(isOn: $model.oneClickDownload) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Download immediately")
-                            Text("Skip the quality panel for videos — uses the default quality.")
+                            Text(L("Download immediately"))
+                            Text(L("Skip the quality panel for videos — uses the default quality."))
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -161,15 +161,15 @@ struct SettingsView: View {
                 }
                 .commandPanel()
             } header: {
-                CommandSectionHeader(index: "01", title: "General")
+                CommandSectionHeader(index: "01", title: L("General"))
             }
 
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Browser cookies")
-                            Text("Use a signed-in browser for restricted videos.")
+                            Text(L("Browser cookies"))
+                            Text(L("Use a signed-in browser for restricted videos."))
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -180,8 +180,8 @@ struct SettingsView: View {
 
                     CommandRule(inset: 0)
 
-                    Picker("Browser", selection: $model.cookiesBrowser) {
-                        Text("None").tag(BrowserKind?.none)
+                    Picker(L("Browser"), selection: $model.cookiesBrowser) {
+                        Text(L("None")).tag(BrowserKind?.none)
                         ForEach(browserInventory.cookieBrowsers) { browser in
                             Text(browser.displayName)
                                 .tag(BrowserKind?.some(browser))
@@ -189,36 +189,33 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
 
-                    Text("Downbender lets yt-dlp read cookies from the selected browser; macOS may ask for permission once.")
+                    Text(L("Downbender lets yt-dlp read cookies from the selected browser; macOS may ask for permission once."))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
 
                     if model.cookiesBrowser == .safari {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(
-                                "Safari's cookies need Full Disk Access: turn on Downbender there, then reopen it. " +
-                                    "If it stops working after an update, remove it with − and add it again."
-                            )
-                            .font(.caption)
-                            .foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
+                            Text(L("Safari's cookies need Full Disk Access: turn on Downbender there, then reopen it. If it stops working after an update, remove it with − and add it again."))
+                                .font(.caption)
+                                .foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
                             Spacer()
-                            Button("Open Full Disk Access…") { NSWorkspace.shared.open(FullDiskAccess.settingsURL) }
+                            Button(L("Open Full Disk Access…")) { NSWorkspace.shared.open(FullDiskAccess.settingsURL) }
                                 .buttonStyle(CommandButtonStyle(.secondary))
                         }
                     }
                 }
                 .commandPanel(padding: 14)
             } header: {
-                CommandSectionHeader(index: "02", title: "Privacy")
+                CommandSectionHeader(index: "02", title: L("Privacy"))
             }
 
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Downbender browser extension")
-                            Text("Send videos from Safari, Google Chrome, Brave, Microsoft Edge, or Chromium")
+                            Text(L("Downbender browser extension"))
+                            Text(L("Send videos from Safari, Google Chrome, Brave, Microsoft Edge, or Chromium"))
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -231,10 +228,10 @@ struct SettingsView: View {
 
                     let browsers = extensionBrowsers(in: browserInventory)
                     if browsers.isEmpty {
-                        Label("Install Safari or a supported Chromium browser first", systemImage: "info.circle")
+                        Label(L("Install Safari or a supported Chromium browser first"), systemImage: "info.circle")
                             .foregroundStyle(Theme.muted)
                     } else {
-                        Picker("Browser", selection: browserSelection(for: browsers)) {
+                        Picker(L("Browser"), selection: browserSelection(for: browsers)) {
                             ForEach(browsers, id: \.self) { browser in
                                 Text(browser.displayName)
                                     .tag(browser)
@@ -246,45 +243,43 @@ struct SettingsView: View {
                         if resolvedBrowser(from: browsers) == .safari {
                             SafariExtensionPanel()
                         } else if let message = chromeIntegration?.errorMessage {
-                            Label("Extension unavailable", systemImage: "exclamationmark.triangle.fill")
+                            Label(L("Extension unavailable"), systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(Theme.warning)
                             Text(message)
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                                 .textSelection(.enabled)
                             if let browser = resolvedBrowser(from: browsers) {
-                                Button("Try again") { beginBrowserInstallation(in: browser) }
+                                Button(L("Try again")) { beginBrowserInstallation(in: browser) }
                                     .buttonStyle(CommandButtonStyle(.primary))
                             }
                         } else if chromeIntegration?.isAvailable == true {
                             if let integration = chromeIntegration, integration.isInstalling,
                                let shortcut = integration.temporaryShortcut {
-                                Text(
-                                    "In \(installingBrowser?.displayName ?? resolvedBrowser(from: browsers)?.displayName ?? "your browser"), " +
-                                        "choose Load unpacked and select “Downbender Extension Installer”."
-                                )
-                                .font(.caption)
-                                .foregroundStyle(Theme.muted)
+                                let browserName = installingBrowser?.displayName ?? resolvedBrowser(from: browsers)?.displayName ?? L("your browser")
+                                Text(L("In {0}, choose Load unpacked and select “Downbender Extension Installer”.", browserName))
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.muted)
 
                                 HStack {
-                                    Button("Show installer") {
+                                    Button(L("Show installer")) {
                                         NSWorkspace.shared.activateFileViewerSelecting([shortcut])
                                     }
                                     .buttonStyle(CommandButtonStyle(.secondary))
-                                    Button("Cancel") {
+                                    Button(L("Cancel")) {
                                         chromeIntegration = ChromeIntegrationInstaller.cancelInstallation()
                                         installingBrowser = nil
                                     }
                                     .buttonStyle(CommandButtonStyle(.danger))
                                 }
                             } else if let browser = resolvedBrowser(from: browsers) {
-                                Button("Install extension") {
+                                Button(L("Install extension")) {
                                     beginBrowserInstallation(in: browser)
                                 }
                                 .buttonStyle(CommandButtonStyle(.primary))
                             }
                         } else {
-                            LabeledContent("Checking extension") {
+                            LabeledContent(L("Checking extension")) {
                                 ProgressView()
                                     .controlSize(.small)
                                     .tint(Theme.accent)
@@ -294,7 +289,7 @@ struct SettingsView: View {
                 }
                 .commandPanel(padding: 14)
             } header: {
-                CommandSectionHeader(index: "03", title: "Browser extension")
+                CommandSectionHeader(index: "03", title: L("Browser extension"))
             }
 
             DownloadEngineSection(controller: model.engineController)
@@ -326,19 +321,19 @@ struct SettingsView: View {
 
     private var defaultQualityDetail: String {
         guard let format = model.defaultQuality else {
-            return "Choose a quality separately for each video."
+            return L("Choose a quality separately for each video.")
         }
         switch format {
         case .maximumVideo:
-            return "Downloads the highest resolution available · MP4 through 1080p, MKV above · files can be much larger."
+            return L("Downloads the highest resolution available · MP4 through 1080p, MKV above · files can be much larger.")
         case .video(let height):
-            return "Uses the closest available resolution at or below \(height)p · MP4 through 1080p, MKV above."
+            return L("Uses the closest available resolution at or below {0}p · MP4 through 1080p, MKV above.", height)
         case .audioMP3:
-            return "Extracts audio as MP3 · works with nearly every player."
+            return L("Extracts audio as MP3 · works with nearly every player.")
         case .audioM4A:
-            return "Extracts audio as M4A · a good fit for Apple apps and devices."
+            return L("Extracts audio as M4A · a good fit for Apple apps and devices.")
         case .audioOpus:
-            return "Extracts audio as Opus · efficient modern audio; some older apps may not support it."
+            return L("Extracts audio as Opus · efficient modern audio; some older apps may not support it.")
         }
     }
 
@@ -402,10 +397,10 @@ private enum FileNameStyle: Hashable {
 private extension FileNameTemplate.Preset {
     var settingsTitle: String {
         switch self {
-        case .title: "Title"
-        case .channelAndTitle: "Channel — Title"
-        case .uploadDateAndTitle: "Date — Title"
-        case .titleAndIdentifier: "Title [Identifier]"
+        case .title: L("Title")
+        case .channelAndTitle: L("Channel — Title")
+        case .uploadDateAndTitle: L("Date — Title")
+        case .titleAndIdentifier: L("Title [Identifier]")
         }
     }
 }
@@ -420,19 +415,19 @@ private struct FileNameSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("FILE OUTPUT")
+                    Text(L("FILE OUTPUT"))
                         .commandMetadata()
-                    Text("Name format")
+                    Text(L("Name format"))
                         .fontWeight(.medium)
                 }
                 Spacer()
-                Picker("Name format", selection: styleBinding) {
+                Picker(L("Name format"), selection: styleBinding) {
                     ForEach(FileNameTemplate.Preset.allCases) { preset in
                         Text(preset.settingsTitle)
                             .tag(FileNameStyle.preset(preset))
                     }
                     Divider()
-                    Text("Custom…")
+                    Text(L("Custom…"))
                         .tag(FileNameStyle.custom)
                 }
                 .labelsHidden()
@@ -468,9 +463,9 @@ private struct FileNameSettings: View {
             return example
         }
         if FileNameTemplate.normalized(selectedTemplate) != nil {
-            return "Preview unavailable for this advanced format."
+            return L("Preview unavailable for this advanced format.")
         }
-        return "Fix the custom format to see an example."
+        return L("Fix the custom format to see an example.")
     }
 
     private var isSaved: Bool {
@@ -481,15 +476,15 @@ private struct FileNameSettings: View {
     private var statusText: String {
         if style == .custom,
            let preset = FileNameTemplate.Preset.matching(selectedTemplate) {
-            return isSaved ? "Using \(preset.settingsTitle)" : "\(preset.settingsTitle) preset"
+            return isSaved ? L("Using {0}", preset.settingsTitle) : L("{0} preset", preset.settingsTitle)
         }
-        return isSaved ? "Saved" : "Not saved"
+        return isSaved ? L("Saved") : L("Not saved")
     }
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
-                Text("OUTPUT / EXAMPLE")
+                Text(L("OUTPUT / EXAMPLE"))
                     .commandMetadata()
                 Spacer(minLength: 8)
                 Label(
@@ -513,15 +508,15 @@ private struct FileNameSettings: View {
         .background(Theme.raised)
         .overlay(Rectangle().strokeBorder(Theme.border))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("File name preview")
-        .accessibilityValue("\(previewText). \(statusText).")
+        .accessibilityLabel(L("File name preview"))
+        .accessibilityValue(previewText + ". " + statusText + ".")
     }
 
     private var customEditor: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("TEMPLATE / ADVANCED")
+            Text(L("TEMPLATE / ADVANCED"))
                 .commandMetadata()
-            TextField("%(title)s.%(ext)s", text: $customDraft)
+            TextField("%(title)s.%(ext)s", text: $customDraft) // i18n: keep
                 .font(.system(.body, design: .monospaced))
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 10)
@@ -530,29 +525,29 @@ private struct FileNameSettings: View {
                 .overlay(Rectangle().strokeBorder(
                     customValidationMessage == nil ? Theme.borderStrong : Theme.danger
                 ))
-                .accessibilityLabel("Custom file name format")
+                .accessibilityLabel(L("Custom file name format"))
                 .accessibilityHint(
-                    customValidationMessage.map { "Invalid format: \($0)" }
-                        ?? "Fields such as title and channel are replaced when the file is named."
+                    customValidationMessage.map { L("Invalid format: {0}", $0) }
+                        ?? L("Fields such as title and channel are replaced when the file is named.")
                 )
                 .onSubmit { saveCustomFormat() }
 
             if let error = customValidationMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.danger)
-                    .accessibilityLabel("Invalid custom format: \(error)")
+                    .accessibilityLabel(L("Invalid custom format: {0}", error))
             } else {
-                Text("Advanced: fields such as %(title)s and %(channel)s are replaced when the file is named.")
+                Text(L("Advanced: fields such as %(title)s and %(channel)s are replaced when the file is named."))
                     .foregroundStyle(Theme.muted)
             }
 
             HStack {
-                Button("Use Title Preset") {
+                Button(L("Use Title Preset")) {
                     select(.preset(.title))
                 }
                 .buttonStyle(CommandButtonStyle(.secondary))
                 Spacer()
-                Button("Save Custom Format") {
+                Button(L("Save Custom Format")) {
                     saveCustomFormat()
                 }
                 .buttonStyle(CommandButtonStyle(.primary))
@@ -616,8 +611,8 @@ private struct DownloadEngineSection: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("yt-dlp download engine")
-                        Text("Stable stays bundled; nightly is downloaded only when you request it.")
+                        Text(L("yt-dlp download engine"))
+                        Text(L("Stable stays bundled; nightly is downloaded only when you request it."))
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
@@ -628,51 +623,51 @@ private struct DownloadEngineSection: View {
 
                 CommandRule(inset: 0)
 
-                Picker("Active engine", selection: channelBinding) {
-                    Text("Stable · bundled").tag(YtdlpEngineChannel.stable)
+                Picker(L("Active engine"), selection: channelBinding) {
+                    Text(L("Stable · bundled")).tag(YtdlpEngineChannel.stable)
                     if controller.nightlyInstalled {
-                        Text("Nightly · latest fixes").tag(YtdlpEngineChannel.nightly)
+                        Text(L("Nightly · latest fixes")).tag(YtdlpEngineChannel.nightly)
                     }
                 }
                 .pickerStyle(.segmented)
                 .disabled(controller.isInstalling)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Using \(controller.selectedChannel.displayName)")
+                    Text(L("Using {0}", controller.selectedChannel.displayName))
                         .font(.caption.weight(.semibold))
                     Text(versionDetail)
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
-                    Text("Stable always remains available offline. Nightly may fix recent site changes sooner.")
+                    Text(L("Stable always remains available offline. Nightly may fix recent site changes sooner."))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
 
                 switch controller.phase {
                 case .idle:
-                    Button(controller.nightlyInstalled ? "Update latest fixes" : "Try latest fixes") {
+                    Button(controller.nightlyInstalled ? L("Update latest fixes") : L("Try latest fixes")) {
                         Task { try? await controller.installLatestAndSelect() }
                     }
                     .buttonStyle(CommandButtonStyle(.secondary))
-                    .accessibilityHint("Downloads, verifies, and selects the latest official yt-dlp nightly")
+                    .accessibilityHint(L("Downloads, verifies, and selects the latest official yt-dlp nightly"))
 
                 case .installing(let fraction):
-                    UpdateProgressView(title: "Installing latest fixes", fraction: fraction)
+                    UpdateProgressView(title: L("Installing latest fixes"), fraction: fraction)
 
                 case .failed(let message):
-                    Label("Latest fixes update failed", systemImage: "exclamationmark.triangle.fill")
+                    Label(L("Latest fixes update failed"), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.warning)
                     Text(message)
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                         .textSelection(.enabled)
                     HStack {
-                        Button("Try again") {
+                        Button(L("Try again")) {
                             Task { try? await controller.installLatestAndSelect() }
                         }
                         .buttonStyle(CommandButtonStyle(.secondary))
                         if controller.selectedChannel != .stable {
-                            Button("Use stable") { controller.useStable() }
+                            Button(L("Use stable")) { controller.useStable() }
                                 .buttonStyle(CommandButtonStyle(.secondary))
                         }
                     }
@@ -680,7 +675,7 @@ private struct DownloadEngineSection: View {
             }
             .commandPanel(padding: 14)
         } header: {
-            CommandSectionHeader(index: "04", title: "Download engine")
+            CommandSectionHeader(index: "04", title: L("Download engine"))
         }
     }
 
@@ -694,12 +689,12 @@ private struct DownloadEngineSection: View {
     }
 
     private var versionDetail: String {
-        let stable = controller.stableVersion ?? "bundled version"
+        let stable = controller.stableVersion ?? L("bundled version")
         guard controller.nightlyInstalled else {
-            return "Stable \(stable) · Nightly not installed"
+            return L("Stable {0} · Nightly not installed", stable)
         }
-        let nightly = controller.nightlyVersion ?? "installed"
-        return "Stable \(stable) · Nightly \(nightly)"
+        let nightly = controller.nightlyVersion ?? L("installed")
+        return L("Stable {0} · Nightly {1}", stable, nightly)
     }
 }
 
@@ -720,8 +715,8 @@ private struct UpdatesSection: View {
             VStack(alignment: .leading, spacing: 12) {
                 Toggle(isOn: $model.automaticAppUpdatesEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Automatically update Downbender")
-                        Text("Installs new app versions automatically. You choose when to restart.")
+                        Text(L("Automatically update Downbender"))
+                        Text(L("Installs new app versions automatically. You choose when to restart."))
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
@@ -734,8 +729,8 @@ private struct UpdatesSection: View {
                 case .idle:
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Downbender application")
-                            Text("Checks for a newer Downbender release.")
+                            Text(L("Downbender application"))
+                            Text(L("Checks for a newer Downbender release."))
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -743,7 +738,7 @@ private struct UpdatesSection: View {
                         Image(systemName: "shippingbox")
                             .foregroundStyle(Theme.accent)
                     }
-                    Button("Check for updates") {
+                    Button(L("Check for updates")) {
                         Task { await model.checkForUpdates() }
                     }
                     .buttonStyle(CommandButtonStyle(.secondary))
@@ -754,13 +749,13 @@ private struct UpdatesSection: View {
                             .controlSize(.small)
                             .tint(Theme.accent)
                     } label: {
-                        Label("Checking…", systemImage: "arrow.triangle.2.circlepath")
+                        Label(L("Checking…"), systemImage: "arrow.triangle.2.circlepath")
                     }
 
                 case .upToDate(let app):
-                    Label("Downbender v\(app) is up to date", systemImage: "checkmark.seal.fill")
+                    Label(L("Downbender v{0} is up to date", app), systemImage: "checkmark.seal.fill")
                         .foregroundStyle(Theme.success)
-                    Button("Check again") {
+                    Button(L("Check again")) {
                         Task { await model.checkForUpdates() }
                     }
                     .buttonStyle(CommandButtonStyle(.secondary))
@@ -768,8 +763,8 @@ private struct UpdatesSection: View {
                 case .available(let appVersion):
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Update available")
-                            Text("Downbender v\(Downbender.version) → v\(appVersion)")
+                            Text(L("Update available"))
+                            Text(verbatim: "Downbender v\(Downbender.version) → v\(appVersion)")
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -777,19 +772,19 @@ private struct UpdatesSection: View {
                         Image(systemName: "arrow.down.circle")
                             .foregroundStyle(Theme.accent)
                     }
-                    Button("Update now") {
+                    Button(L("Update now")) {
                         Task { await updater.update() }
                     }
                     .buttonStyle(CommandButtonStyle(.primary))
 
                 case .workingOnApp(let fraction):
-                    UpdateProgressView(title: "Updating Downbender", fraction: fraction)
+                    UpdateProgressView(title: L("Updating Downbender"), fraction: fraction)
 
                 case .readyToRestart:
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Downbender was updated")
-                            Text("Restart whenever you're ready.")
+                            Text(L("Downbender was updated"))
+                            Text(L("Restart whenever you're ready."))
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                         }
@@ -797,34 +792,36 @@ private struct UpdatesSection: View {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(Theme.success)
                     }
-                    Button("Restart Downbender") {
+                    Button(L("Restart Downbender")) {
                         if activeDownloads > 0 { confirmingRestart = true } else { requestRelaunch() }
                     }
                     .buttonStyle(CommandButtonStyle(.primary))
                     .confirmationDialog(
-                        "Restart to finish updating?",
+                        L("Restart to finish updating?"),
                         isPresented: $confirmingRestart,
                         titleVisibility: .visible
                     ) {
                         Button(
-                            "Restart (pauses \(activeDownloads) download\(activeDownloads == 1 ? "" : "s"))",
+                            activeDownloads == 1 ? L("Restart (pauses 1 download)") : L("Restart (pauses {0} downloads)", activeDownloads),
                             role: .destructive
                         ) {
                             requestRelaunch()
                         }
-                        Button("Not now", role: .cancel) {}
+                        Button(L("Not now"), role: .cancel) {}
                     } message: {
-                        Text("\(activeDownloads) download\(activeDownloads == 1 ? " is" : "s are") still in progress and will be paused before Downbender restarts.")
+                        Text(activeDownloads == 1
+                            ? L("1 download is still in progress and will be paused before Downbender restarts.")
+                            : L("{0} downloads are still in progress and will be paused before Downbender restarts.", activeDownloads))
                     }
 
                 case .failed(let message):
-                    Label("Update failed", systemImage: "exclamationmark.triangle.fill")
+                    Label(L("Update failed"), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.warning)
                     Text(message)
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                         .textSelection(.enabled)
-                    Button("Retry") {
+                    Button(L("Retry")) {
                         Task { await model.checkForUpdates() }
                     }
                     .buttonStyle(CommandButtonStyle(.secondary))
@@ -832,7 +829,7 @@ private struct UpdatesSection: View {
             }
             .commandPanel(padding: 14)
         } header: {
-            CommandSectionHeader(index: "05", title: "Downbender updates")
+            CommandSectionHeader(index: "05", title: L("Downbender updates"))
         }
     }
 }
@@ -847,10 +844,10 @@ private struct UpdateProgressView: View {
                 Text(title)
                 Spacer()
                 if let fraction {
-                    Text("\(Int(min(max(fraction, 0), 1) * 100))%")
+                    Text(verbatim: "\(Int(min(max(fraction, 0), 1) * 100))%")
                         .contentTransition(.numericText())
                 } else {
-                    Text("Downloading…")
+                    Text(L("Downloading…"))
                 }
             }
             .font(.system(size: 11, weight: .medium, design: .monospaced))

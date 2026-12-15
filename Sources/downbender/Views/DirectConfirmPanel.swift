@@ -13,7 +13,7 @@ struct DirectConfirmPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("DOWNLOAD FILE")
+                Text(L("DOWNLOAD FILE"))
                     .font(.caption2.weight(.bold)).tracking(1.2)
                     .foregroundStyle(Theme.accent)
                 HStack(spacing: 8) {
@@ -22,12 +22,12 @@ struct DirectConfirmPanel: View {
                 }
                 Text(sizeLine).font(.callout).foregroundStyle(.secondary)
                 if FileIcon.isExecutable(title) {
-                    Label("This is an app or installer — macOS will check it when you open it.",
+                    Label(L("This is an app or installer — macOS will check it when you open it."),
                           systemImage: "exclamationmark.shield")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if isInsecureHTTP {
-                    Label("This link isn't encrypted (http). Download only if you trust it.",
+                    Label(L("This link isn't encrypted (http). Download only if you trust it."),
                           systemImage: "lock.open")
                         .font(.caption).foregroundStyle(.orange)
                 }
@@ -35,10 +35,10 @@ struct DirectConfirmPanel: View {
             folderRow
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
+                Button(L("Cancel"), action: onCancel)
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
-                Button("Download", action: onDownload)
+                Button(L("Download"), action: onDownload)
                     .buttonStyle(WaveButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
@@ -49,7 +49,7 @@ struct DirectConfirmPanel: View {
     }
 
     private var sizeLine: String {
-        guard let bytes = info.sizeBytes else { return "Size unknown" }
+        guard let bytes = info.sizeBytes else { return L("Size unknown") }
         return bytes.formatted(.byteCount(style: .file))
     }
 
@@ -58,7 +58,7 @@ struct DirectConfirmPanel: View {
             Image(systemName: "folder").foregroundStyle(.secondary)
             Text(destination.lastPathComponent).lineLimit(1)
             Spacer()
-            Button("Change…") { pickFolder() }
+            Button(L("Change…")) { pickFolder() }
                 .buttonStyle(.plain).foregroundStyle(Theme.accent)
         }
         .font(.callout)

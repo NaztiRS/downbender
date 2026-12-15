@@ -22,7 +22,7 @@ struct DetectionPanel: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("HOW SHOULD WE DOWNLOAD THIS?")
+                    Text(L("HOW SHOULD WE DOWNLOAD THIS?"))
                         .font(.caption2.weight(.bold)).tracking(1.2)
                         .foregroundStyle(Theme.accent)
                     Text(title).font(.headline).lineLimit(2)
@@ -33,13 +33,13 @@ struct DetectionPanel: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.tertiary)
-                .help("Remove from list")
+                .help(L("Remove from list"))
             }
             if let probe, !probe.availableFormats.isEmpty {
-                Picker("Quality", selection: $selection) {
+                Picker(L("Quality"), selection: $selection) {
                     ForEach(probe.availableFormats) { fmt in
                         if let bytes = probe.approxSizeBytes[fmt] {
-                            Text("\(fmt.label) · ~\(bytes.formatted(.byteCount(style: .file)))").tag(Optional(fmt))
+                            Text(verbatim: "\(fmt.label) · ~\(bytes.formatted(.byteCount(style: .file)))").tag(Optional(fmt))
                         } else {
                             Text(fmt.label).tag(Optional(fmt))
                         }
@@ -50,26 +50,26 @@ struct DetectionPanel: View {
                 .onAppear { selection = probe.availableFormats.first }
             }
             Button(action: onDownloadAsFile) {
-                Label("Other — download the file as-is\(info.sizeBytes.map { " (\($0.formatted(.byteCount(style: .file))))" } ?? "")",
+                Label(L("Other — download the file as-is") + (info.sizeBytes.map { " (\($0.formatted(.byteCount(style: .file))))" } ?? ""),
                       systemImage: "arrow.down.doc")
             }
             .buttonStyle(.plain).foregroundStyle(Theme.accent)
             if isInsecureHTTP {
-                Label("\"As-is\" over http isn't encrypted — download only if you trust it.",
+                Label(L("\"As-is\" over http isn't encrypted — download only if you trust it."),
                       systemImage: "lock.open")
                     .font(.caption).foregroundStyle(.orange)
             }
 
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
+                Button(L("Cancel"), action: onCancel)
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 if probe == nil {
-                    Button("Process with yt-dlp", action: onProcessMedia)
+                    Button(L("Process with yt-dlp"), action: onProcessMedia)
                         .buttonStyle(WaveButtonStyle())
                 } else {
-                    Button("Download") { if let selection { onChooseFormat(selection) } }
+                    Button(L("Download")) { if let selection { onChooseFormat(selection) } }
                         .buttonStyle(WaveButtonStyle())
                         .disabled(selection == nil)
                 }

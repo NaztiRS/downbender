@@ -471,7 +471,7 @@ public final class AppModel {
                         }
                     case .playlist(let playlist):
                         guard !playlist.entries.isEmpty else {
-                            let message = "Playlist is empty."
+                            let message = L("Playlist is empty.")
                             item.failureDiagnostics = probeDiagnostics(
                                 for: item,
                                 engine: engine,
@@ -524,7 +524,7 @@ public final class AppModel {
                             engine: engine,
                             attempts: failedAttempts
                         )
-                        item.state = .probeFailed("This looks like a web page, not a video or a downloadable file.")
+                        item.state = .probeFailed(L("This looks like a web page, not a video or a downloadable file."))
                         queueDidMutate()
                         return
                     }
@@ -703,6 +703,10 @@ public final class AppModel {
             "playlist is empty",
             "this looks like a web page",
             "no format selected",
+            // The same messages as shown in the language in use.
+            L("Playlist is empty.").lowercased(),
+            L("This looks like a web page, not a video or a downloadable file.").lowercased(),
+            L("No format selected.").lowercased(),
         ]
         return !synthesizedFailures.contains { message.lowercased().contains($0) }
     }

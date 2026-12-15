@@ -83,11 +83,11 @@ public extension PersistedItem {
         let restored: DownloadItem.State
         switch state {
         case "probing": restored = .probing
-        case "probeFailed": restored = .probeFailed(stateMessage ?? "Interrupted.")
+        case "probeFailed": restored = .probeFailed(stateMessage ?? L("Interrupted."))
         case "readyToChoose": restored = .readyToChoose
         case "queued", "downloading", "merging", "paused": restored = .paused
         case "done": restored = .done
-        case "failed": restored = .failed(stateMessage ?? "Failed.")
+        case "failed": restored = .failed(stateMessage ?? L("Failed."))
         default: restored = .cancelled
         }
         let item = DownloadItem(

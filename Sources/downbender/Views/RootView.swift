@@ -29,7 +29,7 @@ struct RootView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.down.circle.fill")
                         .foregroundStyle(Theme.accent)
-                    Text("Updating Downbender")
+                    Text(L("Updating Downbender"))
                         .font(.system(size: 11, design: .monospaced))
                     Spacer()
                     if let fraction {
@@ -37,7 +37,7 @@ struct RootView: View {
                             .progressViewStyle(.linear)
                             .frame(width: 120)
                             .tint(Theme.accent)
-                        Text("\(Int(min(max(fraction, 0), 1) * 100))%")
+                        Text(verbatim: "\(Int(min(max(fraction, 0), 1) * 100))%")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(Theme.muted)
                             .contentTransition(.numericText())
@@ -46,7 +46,7 @@ struct RootView: View {
                             .progressViewStyle(.linear)
                             .frame(width: 120)
                             .tint(Theme.accent)
-                        Text("Downloading…")
+                        Text(L("Downloading…"))
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(Theme.muted)
                     }
@@ -62,8 +62,8 @@ struct RootView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.success)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Downbender was updated")
-                        Text("Restart when you're ready.")
+                        Text(L("Downbender was updated"))
+                        Text(L("Restart when you're ready."))
                             .foregroundStyle(Theme.muted)
                     }
                     .font(.system(size: 11, design: .monospaced))
@@ -74,7 +74,7 @@ struct RootView: View {
                             requestRelaunch()
                         }
                     } label: {
-                        Text("RESTART")
+                        Text(L("RESTART"))
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(Theme.accent)
                     }
@@ -92,12 +92,12 @@ struct RootView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.down.square.fill")
                         .foregroundStyle(Theme.accent)
-                    Text("Downbender v\(version) is available")
+                    Text(L("Downbender v{0} is available", version))
                         .font(.system(size: 11, design: .monospaced))
                     Button {
                         openSettings()
                     } label: {
-                        Text("UPDATE")
+                        Text(L("UPDATE"))
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(Theme.accent)
                     }
@@ -162,22 +162,21 @@ struct RootView: View {
         }
         .task { model.startUpdateChecks() }
         .confirmationDialog(
-            "Restart to finish updating?",
+            L("Restart to finish updating?"),
             isPresented: $confirmingUpdateRestart,
             titleVisibility: .visible
         ) {
             Button(
-                "Restart (pauses \(activeDownloads) download\(activeDownloads == 1 ? "" : "s"))",
+                activeDownloads == 1 ? L("Restart (pauses 1 download)") : L("Restart (pauses {0} downloads)", activeDownloads),
                 role: .destructive
             ) {
                 requestRelaunch()
             }
-            Button("Not now", role: .cancel) {}
+            Button(L("Not now"), role: .cancel) {}
         } message: {
-            Text(
-                "\(activeDownloads) download\(activeDownloads == 1 ? " is" : "s are") " +
-                    "still in progress and will be paused before Downbender restarts."
-            )
+            Text(activeDownloads == 1
+                ? L("1 download is still in progress and will be paused before Downbender restarts.")
+                : L("{0} downloads are still in progress and will be paused before Downbender restarts.", activeDownloads))
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.clipboard.check(pasteboardString: NSPasteboard.general.string(forType: .string))
@@ -194,7 +193,7 @@ struct RootView: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Theme.raised.opacity(0.98))
                     .overlay {
-                        Label("Drop links to download", systemImage: "link.badge.plus")
+                        Label(L("Drop links to download"), systemImage: "link.badge.plus")
                             .font(.system(size: 14, weight: .semibold, design: .monospaced))
                             .textCase(.uppercase)
                             .foregroundStyle(Theme.accent)
@@ -211,7 +210,7 @@ struct RootView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
+                    Label(L("Settings"), systemImage: "gearshape")
                 }
             }
         }

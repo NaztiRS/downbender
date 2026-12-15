@@ -12,9 +12,9 @@ extension ProbeError: LocalizedError {
         case .ytdlpFailed(let details):
             return details.summary
         case .badOutput:
-            return "yt-dlp returned unexpected output."
+            return L("yt-dlp returned unexpected output.")
         case .timedOut:
-            return "Analyzing timed out — the site didn't respond."
+            return L("Analyzing timed out — the site didn't respond.")
         }
     }
 }

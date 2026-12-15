@@ -13,20 +13,20 @@ public enum UpdaterError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .badStatus(let code):
-            return "GitHub returned HTTP \(code)."
+            return L("GitHub returned HTTP {0}.", code)
         case .badVersionOutput:
-            return "Couldn't read the yt-dlp version."
+            return L("Couldn't read the yt-dlp version.")
         case .checksumNotFound(let file):
-            return "The official checksum list doesn't contain \(file)."
+            return L("The official checksum list doesn't contain {0}.", file)
         case .checksumMismatch:
-            return "The downloaded yt-dlp file failed its integrity check."
+            return L("The downloaded yt-dlp file failed its integrity check.")
         case .versionMismatch:
-            return "The downloaded yt-dlp file reported an unexpected version."
+            return L("The downloaded yt-dlp file reported an unexpected version.")
         case .validationTimedOut:
-            return "The downloaded yt-dlp file took too long to validate."
+            return L("The downloaded yt-dlp file took too long to validate.")
         case .ytdlpFailed(let stderr):
             let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? "yt-dlp failed while checking its version." : trimmed
+            return trimmed.isEmpty ? L("yt-dlp failed while checking its version.") : trimmed
         }
     }
 }

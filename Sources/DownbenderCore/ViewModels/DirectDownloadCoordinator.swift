@@ -151,7 +151,7 @@ public final class DirectDownloadCoordinator {
                     continue
                 }
                 item.failureDiagnostics = directDiagnostics(for: item, attempts: failedAttempts)
-                item.state = .failed(failedAttempts.last?.summary ?? "The download failed.")
+                item.state = .failed(failedAttempts.last?.summary ?? L("The download failed."))
                 return
             }
         }

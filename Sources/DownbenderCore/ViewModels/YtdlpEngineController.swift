@@ -85,7 +85,7 @@ public final class YtdlpEngineController {
             validatedNightlyThisLaunch = false
             if selectedChannel == .nightly {
                 fallBackToStable(
-                    message: "The installed nightly engine is missing or isn't executable. Stable is active."
+                    message: L("The installed nightly engine is missing or isn't executable. Stable is active.")
                 )
             }
             return
@@ -97,7 +97,7 @@ public final class YtdlpEngineController {
         } catch {
             if error is CancellationError || Task.isCancelled { return }
             fallBackToStable(
-                message: "Nightly couldn't launch or report its version. Stable is active. \(error.localizedDescription)"
+                message: L("Nightly couldn't launch or report its version. Stable is active. {0}", error.localizedDescription)
             )
         }
     }
@@ -124,7 +124,7 @@ public final class YtdlpEngineController {
         } catch {
             if error is CancellationError || Task.isCancelled { return stableDescriptor }
             fallBackToStable(
-                message: "Nightly couldn't launch or report its version. Stable is active. \(error.localizedDescription)"
+                message: L("Nightly couldn't launch or report its version. Stable is active. {0}", error.localizedDescription)
             )
             return stableDescriptor
         }
@@ -167,7 +167,7 @@ public final class YtdlpEngineController {
                 if error is CancellationError || Task.isCancelled { throw CancellationError() }
                 guard selectionRevision == startingRevision else { return }
                 fallBackToStable(
-                    message: "Nightly couldn't launch or report its version. Stable is active. \(error.localizedDescription)"
+                    message: L("Nightly couldn't launch or report its version. Stable is active. {0}", error.localizedDescription)
                 )
                 throw YtdlpEngineSelectionError.validationFailed(error.localizedDescription)
             }
@@ -247,7 +247,7 @@ public final class YtdlpEngineController {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         try Task.checkCancellation()
         guard !version.isEmpty else {
-            throw YtdlpEngineSelectionError.validationFailed("The version output was empty.")
+            throw YtdlpEngineSelectionError.validationFailed(L("The version output was empty."))
         }
         validatedNightlyThisLaunch = true
         nightlyVersion = version

@@ -10,16 +10,16 @@ struct ConfirmPrompt: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(isFile ? "File link detected" : "Video link detected",
+            Label(isFile ? L("File link detected") : L("Video link detected"),
                   systemImage: isFile ? "arrow.down.doc" : "link.badge.plus")
                 .font(.headline)
                 .foregroundStyle(Theme.accent)
             Text(url).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             HStack {
                 Spacer()
-                Button("Ignore", action: onDismiss)
+                Button(L("Ignore"), action: onDismiss)
                     .keyboardShortcut(.cancelAction)
-                Button("Download", action: onAccept)
+                Button(L("Download"), action: onAccept)
                     .buttonStyle(WaveButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }

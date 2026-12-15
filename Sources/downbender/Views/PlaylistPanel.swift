@@ -41,7 +41,7 @@ struct PlaylistPanel: View {
             HStack(alignment: .center, spacing: 14) {
                 thumbnailFan
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("DOWNLOAD PLAYLIST")
+                    Text(L("DOWNLOAD PLAYLIST"))
                         .font(.caption2.weight(.bold)).tracking(1.2)
                         .foregroundStyle(Theme.accent)
                     Text(analysis.playlist.title).font(.headline).lineLimit(2)
@@ -54,7 +54,7 @@ struct PlaylistPanel: View {
             entrySelection
 
             VStack(alignment: .leading, spacing: 7) {
-                Picker("Output for all items", selection: $selection) {
+                Picker(L("Output for all items"), selection: $selection) {
                     ForEach(Self.choices) { format in
                         Text(choiceLabel(for: format))
                             .accessibilityLabel(choiceAccessibilityLabel(for: format))
@@ -74,7 +74,7 @@ struct PlaylistPanel: View {
 
             Toggle(isOn: $includeSubtitles) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Add subtitles")
+                    Text(L("Add subtitles"))
                     Text(subtitleDetail).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -85,7 +85,7 @@ struct PlaylistPanel: View {
                 Image(systemName: "folder").foregroundStyle(.secondary)
                 Text(destination.lastPathComponent).lineLimit(1)
                 Spacer()
-                Button("Change…") { pickFolder() }
+                Button(L("Change…")) { pickFolder() }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
             }
             .font(.callout)
@@ -95,7 +95,7 @@ struct PlaylistPanel: View {
 
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
+                Button(L("Cancel"), action: onCancel)
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button(downloadButtonTitle) {
@@ -115,16 +115,16 @@ struct PlaylistPanel: View {
     private var entrySelection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text("VIDEOS")
+                Text(L("VIDEOS"))
                     .font(.caption2.weight(.bold)).tracking(1.1)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Select all") { selectAll() }
+                Button(L("Select all")) { selectAll() }
                     .disabled(selectedEntryIndices.count == analysis.playlist.entries.count)
-                    .accessibilityHint("Includes every video in this playlist")
-                Button("Select none") { selectedEntryIndices.removeAll() }
+                    .accessibilityHint(L("Includes every video in this playlist"))
+                Button(L("Select none")) { selectedEntryIndices.removeAll() }
                     .disabled(selectedEntryIndices.isEmpty)
-                    .accessibilityHint("Excludes every video in this playlist")
+                    .accessibilityHint(L("Excludes every video in this playlist"))
             }
             .buttonStyle(.plain)
             .font(.caption)
@@ -165,10 +165,8 @@ struct PlaylistPanel: View {
         .toggleStyle(.checkbox)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .accessibilityLabel(
-            "Video \(index + 1) of \(analysis.playlist.entries.count), \(entry.title)"
-        )
-        .accessibilityHint("Include or exclude this video from the playlist download")
+        .accessibilityLabel(L("Video {0} of {1}, {2}", index + 1, analysis.playlist.entries.count, entry.title))
+        .accessibilityHint(L("Include or exclude this video from the playlist download"))
     }
 
     @ViewBuilder private func entryThumbnail(_ entry: PlaylistEntry) -> some View {
@@ -237,19 +235,19 @@ struct PlaylistPanel: View {
         let selected = selectedEntries.count
         let total = analysis.playlist.entries.count
         if selected == total {
-            return "\(total) \(total == 1 ? "video" : "videos") selected"
+            return total == 1 ? L("1 video selected") : L("{0} videos selected", total)
         }
-        return "\(selected) of \(total) \(total == 1 ? "video" : "videos") selected"
+        return total == 1 ? L("{0} of 1 video selected", selected) : L("{0} of {1} videos selected", selected, total)
     }
 
     private var selectionDetail: String {
         switch selection {
         case .maximumVideo:
-            return "Downloads the highest available resolution for each video."
+            return L("Downloads the highest available resolution for each video.")
         case .video(let height):
-            return "Each video uses the closest available resolution at or below \(height)p."
+            return L("Each video uses the closest available resolution at or below {0}p.", height)
         case .audioMP3, .audioM4A, .audioOpus:
-            return "Extracts the audio from every item as \(selection.containerLabel)."
+            return L("Extracts the audio from every item as {0}.", selection.containerLabel)
         }
     }
 
@@ -261,33 +259,33 @@ struct PlaylistPanel: View {
 
     private func choiceAccessibilityLabel(for format: DownloadFormat) -> String {
         format.isAudio
-            ? "Extract audio as \(format.containerLabel)"
-            : "\(format.preferenceLabel), \(format.containerLabel) output"
+            ? L("Extract audio as {0}", format.containerLabel)
+            : L("{0}, {1} output", format.preferenceLabel, format.containerLabel)
     }
 
     private var outputSummary: String {
-        var parts = ["\(selection.containerLabel) output"]
+        var parts = [L("{0} output", selection.containerLabel)]
         if selectedEntries.isEmpty {
-            parts.append("select at least one video")
+            parts.append(L("select at least one video"))
         } else if let bytes = analysis.estimatedTotalBytes(for: selection, selectedEntries: selectedEntries) {
-            parts.append("estimated total ~\(bytes.formatted(.byteCount(style: .file)))")
+            parts.append(L("estimated total ~{0}", bytes.formatted(.byteCount(style: .file))))
         } else {
-            parts.append("size estimate unavailable")
+            parts.append(L("size estimate unavailable"))
         }
         return parts.joined(separator: " · ")
     }
 
     private var subtitleDetail: String {
-        if selection.isAudio { return "Not available for audio-only downloads" }
-        return "Embedded when a video has creator subtitles"
+        if selection.isAudio { return L("Not available for audio-only downloads") }
+        return L("Embedded when a video has creator subtitles")
     }
 
     private var downloadButtonTitle: String {
         let count = selectedEntries.count
         if selection.isAudio {
-            return "Extract \(count) audio \(count == 1 ? "file" : "files")"
+            return count == 1 ? L("Extract 1 audio file") : L("Extract {0} audio files", count)
         }
-        return "Download \(count) \(count == 1 ? "video" : "videos")"
+        return count == 1 ? L("Download 1 video") : L("Download {0} videos", count)
     }
 
     private func durationLabel(_ seconds: Double?) -> String? {

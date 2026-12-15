@@ -29,11 +29,11 @@ public enum SafariInstallError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .unexpectedTemplate:
-            "The Safari extension bundled with Downbender is damaged. Reinstall Downbender."
+            L("The Safari extension bundled with Downbender is damaged. Reinstall Downbender.")
         case .signingFailed:
-            "Could not sign the Safari extension. If macOS asked to use your key, choose Always Allow and try again."
+            L("Could not sign the Safari extension. If macOS asked to use your key, choose Always Allow and try again.")
         case .verificationFailed:
-            "The signed Safari extension did not pass verification."
+            L("The signed Safari extension did not pass verification.")
         }
     }
 }

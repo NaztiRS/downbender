@@ -11,12 +11,12 @@ private enum NativeHostError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidHeader: "The browser sent an invalid native-messaging header."
-        case .messageTooLarge: "The native-messaging request is too large."
-        case .incompleteMessage: "The browser closed the request before it was complete."
-        case .unsupportedRequest: "The extension sent an unsupported or invalid URL."
-        case .appUnavailable: "Downbender could not be opened. Is it installed?"
-        case .enqueueNotConfirmed: "Downbender opened but did not confirm that the link was added."
+        case .invalidHeader: L("The browser sent an invalid native-messaging header.")
+        case .messageTooLarge: L("The native-messaging request is too large.")
+        case .incompleteMessage: L("The browser closed the request before it was complete.")
+        case .unsupportedRequest: L("The extension sent an unsupported or invalid URL.")
+        case .appUnavailable: L("Downbender could not be opened. Is it installed?")
+        case .enqueueNotConfirmed: L("Downbender opened but did not confirm that the link was added.")
         }
     }
 }
@@ -77,6 +77,13 @@ private func cleanUpTemporaryInstaller() throws {
         expectedDestination: extensionDirectory
     )
 }
+
+// The app's language choice, read from its preferences; its translations sit in Contents/Resources.
+Localization.use(
+    CFPreferencesCopyAppValue(Localization.preferenceKey as CFString, BrowserBridge.appBundleIdentifier as CFString) as? String,
+    resources: URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources")
+)
 
 do {
     let request = try readRequest()

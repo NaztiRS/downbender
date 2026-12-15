@@ -54,7 +54,7 @@ struct MenuBarQueueLabel: View {
         } icon: {
             DownbenderMenuBarIcon()
         }
-        .accessibilityLabel("Downbender")
+        .accessibilityLabel("Downbender") // i18n: keep
         .accessibilityValue(accessibilityStatus(summary))
     }
 
@@ -75,13 +75,13 @@ struct MenuBarQueueLabel: View {
     private func accessibilityStatus(_ summary: QueueActivitySnapshot) -> String {
         if summary.activeCount > 0 {
             guard let percent = summary.progressPercent else {
-                return "\(summary.activeCount) active, progress unavailable"
+                return L("{0} active, progress unavailable", summary.activeCount)
             }
-            return "\(summary.activeCount) active, \(percent) percent"
+            return L("{0} active, {1} percent", summary.activeCount, percent)
         }
-        if summary.pausedCount > 0 { return "\(summary.pausedCount) paused" }
-        if summary.failedCount > 0 { return "\(summary.failedCount) failed" }
-        return "Idle"
+        if summary.pausedCount > 0 { return L("{0} paused", summary.pausedCount) }
+        if summary.failedCount > 0 { return L("{0} failed", summary.failedCount) }
+        return L("Idle")
     }
 }
 
@@ -104,9 +104,9 @@ struct MenuBarQueueView: View {
 
             if model.queue.items.isEmpty {
                 ContentUnavailableView(
-                    "No downloads",
+                    L("No downloads"),
                     systemImage: "arrow.down.circle",
-                    description: Text("Paste or drop a link in Downbender to begin.")
+                    description: Text(L("Paste or drop a link in Downbender to begin."))
                 )
                 .frame(maxWidth: .infinity, minHeight: 130)
             } else {
@@ -124,12 +124,12 @@ struct MenuBarQueueView: View {
         HStack(spacing: 10) {
             DownbenderMenuBarIcon(size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Downbender").font(.headline)
+                Text(verbatim: "Downbender").font(.headline)
                 Text(summaryText).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if let percent = summary.progressPercent {
-                Text("\(percent)%")
+                Text(verbatim: "\(percent)%")
                     .font(.callout.monospacedDigit().weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
@@ -174,8 +174,8 @@ struct MenuBarQueueView: View {
                     Image(systemName: "folder")
                 }
                 .buttonStyle(.plain)
-                .help("Show in Finder")
-                .accessibilityLabel("Show \(item.title) in Finder")
+                .help(L("Show in Finder"))
+                .accessibilityLabel(L("Show {0} in Finder", item.title))
             }
         }
         .padding(9)
@@ -204,8 +204,8 @@ struct MenuBarQueueView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Dismiss")
-            .accessibilityLabel("Dismiss notification")
+            .help(L("Dismiss"))
+            .accessibilityLabel(L("Dismiss notification"))
         }
         .padding(9)
         .background(Theme.surface, in: .rect(cornerRadius: 9))
@@ -217,30 +217,30 @@ struct MenuBarQueueView: View {
                 Button {
                     showMainWindow()
                 } label: {
-                    Label("Open Downbender", systemImage: "macwindow")
+                    Label(L("Open Downbender"), systemImage: "macwindow")
                 }
                 Spacer()
                 Button {
                     NSWorkspace.shared.open(model.destination)
                 } label: {
-                    Label("Downloads", systemImage: "folder")
+                    Label(L("Downloads"), systemImage: "folder")
                 }
             }
 
             if model.queue.cancellableCount > 0 {
                 HStack {
-                    Button("Pause all") { model.queue.pauseAllActive() }
+                    Button(L("Pause all")) { model.queue.pauseAllActive() }
                         .disabled(model.queue.pausableCount == 0)
-                    Button("Resume all") { model.queue.resumeAllPaused() }
+                    Button(L("Resume all")) { model.queue.resumeAllPaused() }
                         .disabled(model.queue.resumableCount == 0)
                     Spacer()
-                    Button("Clear finished") { model.queue.clearSettled() }
+                    Button(L("Clear finished")) { model.queue.clearSettled() }
                         .disabled(!model.queue.hasSettledItems)
                 }
             } else if model.queue.hasSettledItems {
                 HStack {
                     Spacer()
-                    Button("Clear finished") { model.queue.clearSettled() }
+                    Button(L("Clear finished")) { model.queue.clearSettled() }
                 }
             }
         }
@@ -249,13 +249,13 @@ struct MenuBarQueueView: View {
 
     private var summaryText: String {
         var parts: [String] = []
-        if summary.runningCount > 0 { parts.append("\(summary.runningCount) downloading") }
-        if summary.queuedCount > 0 { parts.append("\(summary.queuedCount) queued") }
-        if summary.analyzingCount > 0 { parts.append("\(summary.analyzingCount) analyzing") }
-        if summary.choosingCount > 0 { parts.append("\(summary.choosingCount) awaiting choice") }
-        if summary.pausedCount > 0 { parts.append("\(summary.pausedCount) paused") }
-        if parts.isEmpty, summary.failedCount > 0 { parts.append("\(summary.failedCount) failed") }
-        if parts.isEmpty { return "Idle" }
+        if summary.runningCount > 0 { parts.append(L("{0} downloading", summary.runningCount)) }
+        if summary.queuedCount > 0 { parts.append(L("{0} queued", summary.queuedCount)) }
+        if summary.analyzingCount > 0 { parts.append(L("{0} analyzing", summary.analyzingCount)) }
+        if summary.choosingCount > 0 { parts.append(L("{0} awaiting choice", summary.choosingCount)) }
+        if summary.pausedCount > 0 { parts.append(L("{0} paused", summary.pausedCount)) }
+        if parts.isEmpty, summary.failedCount > 0 { parts.append(L("{0} failed", summary.failedCount)) }
+        if parts.isEmpty { return L("Idle") }
         return parts.joined(separator: " · ")
     }
 
@@ -278,25 +278,25 @@ struct MenuBarQueueView: View {
 
     private func showMissingFileAlert(_ item: DownloadItem) {
         let alert = NSAlert()
-        alert.messageText = "File not found"
-        alert.informativeText = "“\(item.title)” may have been moved or deleted."
-        alert.addButton(withTitle: "OK")
+        alert.messageText = L("File not found")
+        alert.informativeText = L("“{0}” may have been moved or deleted.", item.title)
+        alert.addButton(withTitle: L("OK"))
         alert.runModal()
     }
 
     private func status(for item: DownloadItem) -> String {
         switch item.state {
-        case .probing: "Analyzing…"
-        case .probeFailed: "Analysis failed"
-        case .readyToChoose: "Awaiting your choice"
-        case .queued: "Queued"
-        case .downloading where item.indeterminateProgress: "Downloading…"
-        case .downloading: "\(Int((item.fraction * 100).rounded()))% downloaded"
-        case .merging: "Finalizing…"
-        case .paused: "Paused at \(Int((item.fraction * 100).rounded()))%"
-        case .done: "Done"
-        case .failed: "Failed"
-        case .cancelled: "Cancelled"
+        case .probing: L("Analyzing…")
+        case .probeFailed: L("Analysis failed")
+        case .readyToChoose: L("Awaiting your choice")
+        case .queued: L("Queued")
+        case .downloading where item.indeterminateProgress: L("Downloading…")
+        case .downloading: L("{0}% downloaded", Int((item.fraction * 100).rounded()))
+        case .merging: L("Finalizing…")
+        case .paused: L("Paused at {0}%", Int((item.fraction * 100).rounded()))
+        case .done: L("Done")
+        case .failed: L("Failed")
+        case .cancelled: L("Cancelled")
         }
     }
 

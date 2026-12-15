@@ -54,10 +54,10 @@ final class DownbenderAppDelegate: NSObject, NSApplicationDelegate {
             return .terminateNow
         }
         let alert = NSAlert()
-        alert.messageText = active == 1 ? "1 download in progress" : "\(active) downloads in progress"
-        alert.informativeText = "Downloads will be paused — you can resume them next time you open Downbender."
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = active == 1 ? L("1 download in progress") : L("{0} downloads in progress", active)
+        alert.informativeText = L("Downloads will be paused — you can resume them next time you open Downbender.")
+        alert.addButton(withTitle: L("Quit"))
+        alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
         Task { @MainActor in
             // Pauses everything, waits (≤3 s) for child processes to be reaped, saves the queue.
@@ -108,13 +108,13 @@ final class DownbenderAppDelegate: NSObject, NSApplicationDelegate {
             if model.queue.cancellableCount > 0 {
                 addDockItem(
                     to: menu,
-                    title: "Pause All",
+                    title: L("Pause All"),
                     action: #selector(pauseAllFromSystemSurface),
                     enabled: model.queue.pausableCount > 0
                 )
                 addDockItem(
                     to: menu,
-                    title: "Resume All",
+                    title: L("Resume All"),
                     action: #selector(resumeAllFromSystemSurface),
                     enabled: model.queue.resumableCount > 0
                 )
@@ -130,11 +130,11 @@ final class DownbenderAppDelegate: NSObject, NSApplicationDelegate {
             }
             addDockItem(
                 to: menu,
-                title: "Open Downloads Folder",
+                title: L("Open Downloads Folder"),
                 action: #selector(openDownloadsFolder)
             )
         }
-        addDockItem(to: menu, title: "Open Downbender", action: #selector(openMainWindowFromSystemSurface))
+        addDockItem(to: menu, title: L("Open Downbender"), action: #selector(openMainWindowFromSystemSurface))
         return menu
     }
 
@@ -164,25 +164,25 @@ final class DownbenderAppDelegate: NSObject, NSApplicationDelegate {
 
     private func dockStatusText(_ summary: QueueActivitySnapshot) -> String {
         if summary.activeCount > 0 {
-            let noun = summary.activeCount == 1 ? "download" : "downloads"
+            let count = summary.activeCount
             if let percent = summary.progressPercent {
-                return "\(summary.activeCount) \(noun) · \(percent)%"
+                return count == 1 ? L("1 download · {0}%", percent) : L("{0} downloads · {1}%", count, percent)
             }
-            return "\(summary.activeCount) \(noun) active"
+            return count == 1 ? L("1 download active") : L("{0} downloads active", count)
         }
         if summary.pausedCount > 0 {
-            return "\(summary.pausedCount) paused"
+            return L("{0} paused", summary.pausedCount)
         }
         if summary.failedCount > 0 {
-            return "\(summary.failedCount) failed"
+            return L("{0} failed", summary.failedCount)
         }
         if summary.analyzingCount > 0 {
-            return "\(summary.analyzingCount) analyzing"
+            return L("{0} analyzing", summary.analyzingCount)
         }
         if summary.choosingCount > 0 {
-            return "\(summary.choosingCount) awaiting choice"
+            return L("{0} awaiting choice", summary.choosingCount)
         }
-        return "No active downloads"
+        return L("No active downloads")
     }
 
     private func addDockItem(
@@ -267,7 +267,7 @@ struct DownbenderApp: App {
                             CompletionBannerHost(notifier: appDelegate.notifier)
                         }
                 } else {
-                    Text("Embedded binaries not found.").padding()
+                    Text(L("Embedded binaries not found.")).padding()
                 }
             }
             .onAppear { prepareModel() }
@@ -286,7 +286,7 @@ struct DownbenderApp: App {
         .defaultSize(width: 1_087, height: 680)
         .commands {
             CommandGroup(after: .pasteboard) {
-                Button("Paste and Download") {
+                Button(L("Paste and Download")) {
                     // The delegate holds the model (wired in prepareModel); commands closures
                     // don't observe @State reliably, the delegate reference is always current.
                     guard let model = appDelegate.model,
@@ -311,7 +311,7 @@ struct DownbenderApp: App {
                     systemSurfaceQueue: systemSurfaceQueue
                 )
             } else {
-                Text("Downbender is starting…")
+                Text(L("Downbender is starting…"))
                     .padding()
             }
         } label: {
@@ -319,7 +319,7 @@ struct DownbenderApp: App {
                 MenuBarQueueLabel(systemSurfaceQueue: systemSurfaceQueue)
             } else {
                 Label {
-                    Text("Downbender")
+                    Text(verbatim: "Downbender")
                 } icon: {
                     DownbenderMenuBarIcon()
                 }

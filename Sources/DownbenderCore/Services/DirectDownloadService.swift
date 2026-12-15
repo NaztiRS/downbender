@@ -11,13 +11,13 @@ public enum DirectDownloadError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .badStatus(let code): return "The server returned HTTP \(code)."
-        case .accessDenied: return "Access denied — this link needs a sign-in Downbender can't provide."
-        case .insecureScheme: return "This link isn't encrypted (http)."
-        case .tooManyRedirects: return "The link redirected too many times."
-        case .fileTooLarge(let bytes): return "The file is larger than the \(bytes.formatted(.byteCount(style: .file))) limit."
-        case .notEnoughDiskSpace: return "Not enough free space to download this file."
-        case .invalidURL: return "That doesn't look like a valid link."
+        case .badStatus(let code): return L("The server returned HTTP {0}.", code)
+        case .accessDenied: return L("Access denied — this link needs a sign-in Downbender can't provide.")
+        case .insecureScheme: return L("This link isn't encrypted (http).")
+        case .tooManyRedirects: return L("The link redirected too many times.")
+        case .fileTooLarge(let bytes): return L("The file is larger than the {0} limit.", bytes.formatted(.byteCount(style: .file)))
+        case .notEnoughDiskSpace: return L("Not enough free space to download this file.")
+        case .invalidURL: return L("That doesn't look like a valid link.")
         }
     }
 }

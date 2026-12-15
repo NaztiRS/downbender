@@ -1,3 +1,4 @@
+import DownbenderCore
 import SwiftUI
 
 struct URLBar: View {
@@ -8,9 +9,9 @@ struct URLBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("ADD RESOURCE")
+                Text(L("ADD RESOURCE"))
                 Spacer()
-                Text("PASTE URL · PRESS RETURN")
+                Text(L("PASTE URL · PRESS RETURN"))
             }
             .font(.system(size: 9, weight: .medium, design: .monospaced))
             .tracking(0.9)
@@ -21,7 +22,7 @@ struct URLBar: View {
                     Image(systemName: "link")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.accent)
-                    TextField("Paste a link…", text: $text)
+                    TextField(L("Paste a link…"), text: $text)
                         .textFieldStyle(.plain)
                         .font(.system(.body, design: .monospaced))
                         .foregroundStyle(Theme.textPrimary)
@@ -35,7 +36,7 @@ struct URLBar: View {
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(Theme.muted)
-                        .accessibilityLabel("Clear link")
+                        .accessibilityLabel(L("Clear link"))
                     }
                 }
                 .padding(.horizontal, 12)
@@ -47,7 +48,7 @@ struct URLBar: View {
                 }
 
                 Button(action: onSubmit) {
-                    Label("Execute", systemImage: "arrow.down")
+                    Label(L("Execute"), systemImage: "arrow.down")
                 }
                 .buttonStyle(WaveButtonStyle())
                 .disabled(text.isEmpty)

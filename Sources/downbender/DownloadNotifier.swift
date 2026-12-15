@@ -10,9 +10,9 @@ struct CompletionNotice: Identifiable, Equatable {
     let success: Bool
     let fileURL: URL?
 
-    var heading: String { success ? "Download complete" : "Download failed" }
+    var heading: String { success ? L("Download complete") : L("Download failed") }
     var symbol: String { success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill" }
-    var actionTitle: String { fileURL == nil ? "Open Downbender" : "Show in Finder" }
+    var actionTitle: String { fileURL == nil ? L("Open Downbender") : L("Show in Finder") }
 }
 
 /// Completion feedback that works in both foreground and background:
@@ -39,7 +39,7 @@ final class DownloadNotifier: CompletionNotifying {
                 actions: [
                     UNNotificationAction(
                         identifier: NotificationAction.showFile,
-                        title: "Show in Finder"
+                        title: L("Show in Finder")
                     ),
                 ],
                 intentIdentifiers: []
@@ -49,7 +49,7 @@ final class DownloadNotifier: CompletionNotifying {
                 actions: [
                     UNNotificationAction(
                         identifier: NotificationAction.openApp,
-                        title: "Open Downbender"
+                        title: L("Open Downbender")
                     ),
                 ],
                 intentIdentifiers: []
@@ -239,7 +239,7 @@ struct CompletionBannerHost: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss notification")
+                .accessibilityLabel(L("Dismiss notification"))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

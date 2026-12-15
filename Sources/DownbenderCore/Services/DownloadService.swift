@@ -11,7 +11,7 @@ extension DownloadError: LocalizedError {
         case .ytdlpFailed(let details):
             return details.summary
         case .stalled:
-            return "The download stalled — no data arrived for a while."
+            return L("The download stalled — no data arrived for a while.")
         }
     }
 }

@@ -42,7 +42,7 @@ public struct YtdlpFailureDetails: Equatable, Sendable {
         }) ?? lines.last(where: {
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("[debug]")
-        }) ?? "yt-dlp failed with no error message."
+        }) ?? L("yt-dlp failed with no error message.")
         self.init(
             exitCode: result.exitCode,
             summary: summary,
@@ -151,7 +151,7 @@ public struct FailureDiagnostics: Codable, Equatable, Sendable {
         ]
         if let engineChannel {
             lines.append(
-                "Engine: \(engineChannel.displayName) · \(engineVersion ?? "version unknown")"
+                "Engine: \(engineChannel.rawValue.capitalized) · \(engineVersion ?? "version unknown")"
             )
         } else if operation == .directDownload {
             lines.append("Engine: Native URLSession")

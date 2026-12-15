@@ -16,7 +16,7 @@ struct FormatPanel: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("CHOOSE OUTPUT")
+                    Text(L("CHOOSE OUTPUT"))
                         .font(.caption2.weight(.bold)).tracking(1.2)
                         .foregroundStyle(Theme.accent)
                     Text(probe.title).font(.headline).lineLimit(2)
@@ -27,11 +27,11 @@ struct FormatPanel: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.tertiary)
-                .help("Remove from list")
+                .help(L("Remove from list"))
             }
 
             VStack(alignment: .leading, spacing: 7) {
-                Picker("Download output", selection: $selection) {
+                Picker(L("Download output"), selection: $selection) {
                     ForEach(probe.availableFormats) { format in
                         Text(optionLabel(for: format))
                             .accessibilityLabel(optionAccessibilityLabel(for: format))
@@ -41,7 +41,7 @@ struct FormatPanel: View {
                 .pickerStyle(.radioGroup)
 
                 if selection?.isAudio != true {
-                    Text("Up to 1080p is saved as MP4. Higher resolutions are saved as MKV.")
+                    Text(L("Up to 1080p is saved as MP4. Higher resolutions are saved as MKV."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -49,7 +49,7 @@ struct FormatPanel: View {
 
             Toggle(isOn: $includeSubtitles) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Add subtitles")
+                    Text(L("Add subtitles"))
                     Text(subtitleDetail).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -60,7 +60,7 @@ struct FormatPanel: View {
                 Image(systemName: "folder").foregroundStyle(.secondary)
                 Text(destination.lastPathComponent).lineLimit(1)
                 Spacer()
-                Button("Change…") { pickFolder() }
+                Button(L("Change…")) { pickFolder() }
                     .buttonStyle(.plain).foregroundStyle(Theme.accent)
             }
             .font(.callout)
@@ -70,10 +70,10 @@ struct FormatPanel: View {
 
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
+                Button(L("Cancel"), action: onCancel)
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
-                Button("Download") {
+                Button(L("Download")) {
                     // The box can stay checked while switching to audio: the gate lives here.
                     if let selection { onConfirm(selection, includeSubtitles && subtitlesSelectable) }
                 }
@@ -117,10 +117,10 @@ struct FormatPanel: View {
 
     private func optionAccessibilityLabel(for format: DownloadFormat) -> String {
         var parts = format.isAudio
-            ? ["Extract audio as \(format.containerLabel)"]
-            : [format.label, "\(format.containerLabel) output"]
+            ? [L("Extract audio as {0}", format.containerLabel)]
+            : [format.label, L("{0} output", format.containerLabel)]
         if let bytes = probe.approxSizeBytes[format] ?? probe.approxDownloadSize(for: format) {
-            parts.append("approximately \(bytes.formatted(.byteCount(style: .file)))")
+            parts.append(L("approximately {0}", bytes.formatted(.byteCount(style: .file))))
         }
         return parts.joined(separator: ", ")
     }
@@ -130,8 +130,8 @@ struct FormatPanel: View {
     }
 
     private var subtitleDetail: String {
-        if probe.subtitleLanguages.isEmpty { return "No subtitles available" }
-        if selection?.isAudio == true { return "Not available for audio-only downloads" }
+        if probe.subtitleLanguages.isEmpty { return L("No subtitles available") }
+        if selection?.isAudio == true { return L("Not available for audio-only downloads") }
         let langs = probe.subtitleLanguages
         let shown = langs.prefix(6).joined(separator: ", ")
         return langs.count > 6 ? "\(shown), …" : shown

@@ -41,28 +41,28 @@ struct QueueRow: View {
             chooserSheet
         }
         .confirmationDialog(
-            "Delete “\(item.title)” permanently?",
+            L("Delete “{0}” permanently?", item.title),
             isPresented: $confirmingDelete,
             titleVisibility: .visible
         ) {
-            Button("Delete file", role: .destructive) { deleteFile() }
-            Button("Cancel", role: .cancel) {}
+            Button(L("Delete file"), role: .destructive) { deleteFile() }
+            Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text("The file will be removed from disk, bypassing the Trash.")
+            Text(L("The file will be removed from disk, bypassing the Trash."))
         }
-        .alert("File not found", isPresented: $fileMissing) {
-            Button("Remove from list") { model.remove(item) }
-            Button("OK", role: .cancel) {}
+        .alert(L("File not found"), isPresented: $fileMissing) {
+            Button(L("Remove from list")) { model.remove(item) }
+            Button(L("OK"), role: .cancel) {}
         } message: {
-            Text("“\(item.title)” is no longer on disk. It may have been moved or deleted.")
+            Text(L("“{0}” is no longer on disk. It may have been moved or deleted.", item.title))
         }
-        .alert("Couldn't change download engine", isPresented: Binding(
+        .alert(L("Couldn't change download engine"), isPresented: Binding(
             get: { latestFixesError != nil },
             set: { if !$0 { latestFixesError = nil } }
         )) {
-            Button("OK", role: .cancel) { latestFixesError = nil }
+            Button(L("OK"), role: .cancel) { latestFixesError = nil }
         } message: {
-            Text(latestFixesError ?? "Stable remains available.")
+            Text(latestFixesError ?? L("Stable remains available."))
         }
         .contextMenu { contextMenuItems }
     }
@@ -96,7 +96,7 @@ struct QueueRow: View {
                     get: { deleteError != nil },
                     set: { if !$0 { deleteError = nil } }
                 )) {
-                    ErrorDetailSheet(title: "Couldn't delete", message: deleteError ?? "", onClose: { deleteError = nil })
+                    ErrorDetailSheet(title: L("Couldn't delete"), message: deleteError ?? "", onClose: { deleteError = nil })
                 }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
@@ -245,34 +245,34 @@ struct QueueRow: View {
     @ViewBuilder private var trailingButtons: some View {
         switch item.state {
         case .probing:
-            iconButton("xmark.circle.fill", .tertiary, "Discard") { model.remove(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Discard")) { model.remove(item) }
         case .probeFailed(let msg):
-            iconButton("arrow.clockwise.circle.fill", .secondary, "Retry analysis") { model.retryProbe(item) }
+            iconButton("arrow.clockwise.circle.fill", .secondary, L("Retry analysis")) { model.retryProbe(item) }
             engineRecoveryButton
-            infoButton(message: msg, title: "Analysis error")
-            iconButton("xmark.circle.fill", .tertiary, "Remove from list") { model.remove(item) }
+            infoButton(message: msg, title: L("Analysis error"))
+            iconButton("xmark.circle.fill", .tertiary, L("Remove from list")) { model.remove(item) }
         case .readyToChoose:
             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-            iconButton("xmark.circle.fill", .tertiary, "Remove from list") { model.remove(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Remove from list")) { model.remove(item) }
         case .queued, .downloading:
-            iconButton("pause.circle.fill", .secondary, "Pause") { model.queue.pause(item) }
-            iconButton("xmark.circle.fill", .tertiary, "Cancel") { model.queue.cancel(item) }
+            iconButton("pause.circle.fill", .secondary, L("Pause")) { model.queue.pause(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Cancel")) { model.queue.cancel(item) }
         case .merging:
-            iconButton("pause.circle.fill", .secondary, "Pause") { model.queue.pause(item) }
-            iconButton("xmark.circle.fill", .tertiary, "Cancel") { model.queue.cancel(item) }
+            iconButton("pause.circle.fill", .secondary, L("Pause")) { model.queue.pause(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Cancel")) { model.queue.cancel(item) }
         case .paused:
-            iconButton("play.circle.fill", .tint, "Resume") { model.queue.resume(item) }
-            iconButton("xmark.circle.fill", .tertiary, "Cancel") { model.queue.cancel(item) }
+            iconButton("play.circle.fill", .tint, L("Resume")) { model.queue.resume(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Cancel")) { model.queue.cancel(item) }
         case .done:
-            iconButton("xmark.circle.fill", .tertiary, "Remove from list") { model.remove(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Remove from list")) { model.remove(item) }
         case .failed(let msg):
-            iconButton("arrow.clockwise.circle.fill", .secondary, "Retry") { model.queue.retry(item) }
+            iconButton("arrow.clockwise.circle.fill", .secondary, L("Retry")) { model.queue.retry(item) }
             engineRecoveryButton
-            infoButton(message: msg, title: "Download error")
-            iconButton("xmark.circle.fill", .tertiary, "Remove from list") { model.remove(item) }
+            infoButton(message: msg, title: L("Download error"))
+            iconButton("xmark.circle.fill", .tertiary, L("Remove from list")) { model.remove(item) }
         case .cancelled:
-            iconButton("arrow.clockwise.circle.fill", .secondary, "Retry") { model.queue.retry(item) }
-            iconButton("xmark.circle.fill", .tertiary, "Remove from list") { model.remove(item) }
+            iconButton("arrow.clockwise.circle.fill", .secondary, L("Retry")) { model.queue.retry(item) }
+            iconButton("xmark.circle.fill", .tertiary, L("Remove from list")) { model.remove(item) }
         }
     }
 
@@ -297,8 +297,8 @@ struct QueueRow: View {
     private func infoButton(message: String, title: String) -> some View {
         Button { showingError = true } label: { Image(systemName: "info.circle").font(.title3) }
             .buttonStyle(.plain).foregroundStyle(.secondary)
-            .help("Show error diagnostics")
-            .accessibilityLabel("Show error diagnostics")
+            .help(L("Show error diagnostics"))
+            .accessibilityLabel(L("Show error diagnostics"))
             .sheet(isPresented: $showingError) {
                 ErrorDetailSheet(
                     title: title,
@@ -323,21 +323,21 @@ struct QueueRow: View {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: 26, height: 26)
-                .accessibilityLabel("Installing latest fixes")
+                .accessibilityLabel(L("Installing latest fixes"))
         } else if model.canTryLatestFixes(for: item) {
-            iconButton("sparkles", Theme.accent, "Try latest fixes") {
+            iconButton("sparkles", Theme.accent, L("Try latest fixes")) {
                 performEngineRecovery()
             }
         } else if model.canRetryWithStable(item) {
-            iconButton("arrow.uturn.backward.circle.fill", Theme.accent, "Retry with stable") {
+            iconButton("arrow.uturn.backward.circle.fill", Theme.accent, L("Retry with stable")) {
                 performEngineRecovery()
             }
         }
     }
 
     private var engineRecoveryTitle: String? {
-        if model.canTryLatestFixes(for: item) { return "Try latest fixes" }
-        if model.canRetryWithStable(item) { return "Retry with stable" }
+        if model.canTryLatestFixes(for: item) { return L("Try latest fixes") }
+        if model.canRetryWithStable(item) { return L("Retry with stable") }
         return nil
     }
 
@@ -363,50 +363,50 @@ struct QueueRow: View {
     @ViewBuilder private var contextMenuItems: some View {
         switch item.state {
         case .probing:
-            Button("Remove from list") { model.remove(item) }
+            Button(L("Remove from list")) { model.remove(item) }
         case .probeFailed:
-            Button("Retry analysis") { model.retryProbe(item) }
+            Button(L("Retry analysis")) { model.retryProbe(item) }
             if let engineRecoveryTitle {
                 Button(engineRecoveryTitle) { performEngineRecovery() }
             }
             Divider()
-            Button("Copy diagnostics") { copyDiagnostics() }
+            Button(L("Copy diagnostics")) { copyDiagnostics() }
             if model.canRetryWithDiagnostics(item) {
-                Button("Retry with diagnostics") { performDiagnosticsRetry() }
+                Button(L("Retry with diagnostics")) { performDiagnosticsRetry() }
             }
             Divider()
-            Button("Remove from list") { model.remove(item) }
+            Button(L("Remove from list")) { model.remove(item) }
         case .readyToChoose:
-            Button("Choose quality…") { choosing = true }
-            Button("Remove from list") { model.remove(item) }
+            Button(L("Choose quality…")) { choosing = true }
+            Button(L("Remove from list")) { model.remove(item) }
         case .queued, .downloading:
-            Button("Pause") { model.queue.pause(item) }
-            Button("Cancel") { model.queue.cancel(item) }
+            Button(L("Pause")) { model.queue.pause(item) }
+            Button(L("Cancel")) { model.queue.cancel(item) }
         case .merging:
-            Button("Pause") { model.queue.pause(item) }
-            Button("Cancel") { model.queue.cancel(item) }
+            Button(L("Pause")) { model.queue.pause(item) }
+            Button(L("Cancel")) { model.queue.cancel(item) }
         case .paused:
-            Button("Resume") { model.queue.resume(item) }
-            Button("Cancel") { model.queue.cancel(item) }
+            Button(L("Resume")) { model.queue.resume(item) }
+            Button(L("Cancel")) { model.queue.cancel(item) }
         case .done:
-            Button("Show in Finder") { revealInFinder() }
-            Button("Remove from list") { model.remove(item) }
-            Button("Delete file…", role: .destructive) { confirmingDelete = true }
+            Button(L("Show in Finder")) { revealInFinder() }
+            Button(L("Remove from list")) { model.remove(item) }
+            Button(L("Delete file…"), role: .destructive) { confirmingDelete = true }
         case .failed:
-            Button("Retry") { model.queue.retry(item) }
+            Button(L("Retry")) { model.queue.retry(item) }
             if let engineRecoveryTitle {
                 Button(engineRecoveryTitle) { performEngineRecovery() }
             }
             Divider()
-            Button("Copy diagnostics") { copyDiagnostics() }
+            Button(L("Copy diagnostics")) { copyDiagnostics() }
             if model.canRetryWithDiagnostics(item) {
-                Button("Retry with diagnostics") { performDiagnosticsRetry() }
+                Button(L("Retry with diagnostics")) { performDiagnosticsRetry() }
             }
             Divider()
-            Button("Remove from list") { model.remove(item) }
+            Button(L("Remove from list")) { model.remove(item) }
         case .cancelled:
-            Button("Retry") { model.queue.retry(item) }
-            Button("Remove from list") { model.remove(item) }
+            Button(L("Retry")) { model.queue.retry(item) }
+            Button(L("Remove from list")) { model.remove(item) }
         }
     }
 
@@ -457,16 +457,16 @@ struct QueueRow: View {
 
     private var stateLabel: String {
         switch item.state {
-        case .probing: "ANALYZING"
-        case .probeFailed: "ANALYSIS_ERROR"
-        case .readyToChoose: "AWAITING_INPUT"
-        case .queued: "QUEUED"
-        case .downloading: "ACTIVE"
-        case .merging: "FINALIZING"
-        case .paused: "PAUSED"
-        case .done: "DONE"
-        case .failed: "FAILED"
-        case .cancelled: "CANCELLED"
+        case .probing: L("ANALYZING")
+        case .probeFailed: L("ANALYSIS_ERROR")
+        case .readyToChoose: L("AWAITING_INPUT")
+        case .queued: L("QUEUED")
+        case .downloading: L("ACTIVE")
+        case .merging: L("FINALIZING")
+        case .paused: L("PAUSED")
+        case .done: L("DONE")
+        case .failed: L("FAILED")
+        case .cancelled: L("CANCELLED")
         }
     }
 
@@ -485,12 +485,12 @@ struct QueueRow: View {
             .replacingOccurrences(of: "www.", with: "")
             .uppercased()
         let kind = switch item.source {
-        case .media: "MEDIA"
-        case .directFile: "DIRECT"
-        case .ambiguous: "DETECT"
+        case .media: L("MEDIA")
+        case .directFile: L("DIRECT")
+        case .ambiguous: L("DETECT")
         }
         let engine: String? = switch item.source {
-        case .media: item.lastEngineChannel?.rawValue.uppercased()
+        case .media: item.lastEngineChannel?.displayName.uppercased()
         case .directFile, .ambiguous: nil
         }
         return [host, kind, engine].compactMap { $0 }.joined(separator: " / ")
@@ -504,19 +504,19 @@ struct QueueRow: View {
         switch item.state {
         case .readyToChoose:
             switch item.source {
-            case .media: "Choose quality"
-            case .directFile: "Review download"
-            case .ambiguous: "Choose download method"
+            case .media: L("Choose quality")
+            case .directFile: L("Review download")
+            case .ambiguous: L("Choose download method")
             }
-        case .done: "Show in Finder"
+        case .done: L("Show in Finder")
         default: ""
         }
     }
 
     private var primaryActionHint: String {
         switch item.state {
-        case .readyToChoose: "Opens the download options"
-        case .done: "Reveals the downloaded file in Finder"
+        case .readyToChoose: L("Opens the download options")
+        case .done: L("Reveals the downloaded file in Finder")
         default: ""
         }
     }
@@ -525,12 +525,12 @@ struct QueueRow: View {
         switch item.state {
         case .readyToChoose:
             switch item.source {
-            case .media: return "Awaiting quality selection"
-            case .directFile: return "Awaiting download review"
-            case .ambiguous: return "Awaiting download method"
+            case .media: return L("Awaiting quality selection")
+            case .directFile: return L("Awaiting download review")
+            case .ambiguous: return L("Awaiting download method")
             }
         case .downloading where item.indeterminateProgress:
-            return "Downloading, progress unknown"
+            return L("Downloading, progress unknown")
         default:
             return statusLine
         }
@@ -540,7 +540,7 @@ struct QueueRow: View {
         guard item.source == .media, let channel = item.lastEngineChannel else {
             return accessibilityStatus
         }
-        return "\(accessibilityStatus). Engine: \(channel.displayName)"
+        return L("{0}. Engine: {1}", accessibilityStatus, channel.displayName)
     }
 
     private var draggableFileURL: URL? {
@@ -574,25 +574,25 @@ struct QueueRow: View {
 
     private var statusLine: String {
         switch item.state {
-        case .probing: return "Analyzing…"
-        case .probeFailed(let m): return "Analysis error: \(compactError(m))"
+        case .probing: return L("Analyzing…")
+        case .probeFailed(let m): return L("Analysis error: {0}", compactError(m))
         case .readyToChoose:
             switch item.source {
-            case .media: return "Click to choose quality"
-            case .directFile: return "Click to review and download"
-            case .ambiguous: return "Click to choose how to download"
+            case .media: return L("Click to choose quality")
+            case .directFile: return L("Click to review and download")
+            case .ambiguous: return L("Click to choose how to download")
             }
-        case .queued: return "Queued"
+        case .queued: return L("Queued")
         case .downloading:
             let pct = "\(Int(item.fraction * 100))%"
             return ([pct] + [item.speedText, item.etaText].filter { !$0.isEmpty }).joined(separator: " · ")
-        case .merging: return "Finalizing…"
-        case .paused: return "Paused · \(Int(item.fraction * 100))%"
+        case .merging: return L("Finalizing…")
+        case .paused: return L("Paused · {0}%", Int(item.fraction * 100))
         case .done:
             if item.deliveredMismatch { return item.deliveredNote }
-            return "Done" + (item.deliveredNote.isEmpty ? "" : " · \(item.deliveredNote)")
-        case .failed(let m): return "Error: \(compactError(m))"
-        case .cancelled: return "Cancelled"
+            return L("Done") + (item.deliveredNote.isEmpty ? "" : " · \(item.deliveredNote)")
+        case .failed(let m): return L("Error: {0}", compactError(m))
+        case .cancelled: return L("Cancelled")
         }
     }
 

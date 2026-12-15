@@ -38,20 +38,20 @@ struct QueueList: View {
                 model.queue.cancelAll()
             }
             .disabled(model.queue.cancellableCount == 0)
-            Button("Keep downloads", role: .cancel) {}
+            Button(L("Keep downloads"), role: .cancel) {}
         } message: {
-            Text("Queued, downloading, finalizing, and paused downloads will be marked Cancelled. Partial progress may be lost. Finished files won’t be deleted.")
+            Text(L("Queued, downloading, finalizing, and paused downloads will be marked Cancelled. Partial progress may be lost. Finished files won’t be deleted."))
         }
         .alert(
-            "Couldn’t retry failed downloads",
+            L("Couldn’t retry failed downloads"),
             isPresented: Binding(
                 get: { bulkRetryError != nil },
                 set: { if !$0 { bulkRetryError = nil } }
             )
         ) {
-            Button("OK") { bulkRetryError = nil }
+            Button(L("OK")) { bulkRetryError = nil }
         } message: {
-            Text(bulkRetryError ?? "Unknown error")
+            Text(bulkRetryError ?? L("Unknown error"))
         }
     }
 
@@ -91,9 +91,9 @@ struct QueueList: View {
 
     private var queueHeader: some View {
         HStack {
-            Text("ITEM / STATUS / TRANSFER")
+            Text(L("ITEM / STATUS / TRANSFER"))
             Spacer()
-            Text("ACTIONS")
+            Text(L("ACTIONS"))
         }
         .font(.system(size: 9, weight: .medium, design: .monospaced))
         .tracking(0.8)
@@ -108,13 +108,13 @@ struct QueueList: View {
         VStack(alignment: .leading, spacing: 7) {
             filterHeader
             HStack(spacing: 8) {
-                Text("QUEUE \(twoDigit(summary.totalCount))")
+                Text(L("QUEUE {0}", twoDigit(summary.totalCount)))
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 4)
-                compactFilter("ACTIVE", value: summary.activeCount, color: Theme.accent, filter: .active)
-                compactFilter("PAUSED", value: summary.pausedCount, color: Theme.warning, filter: .paused)
-                compactFilter("DONE", value: summary.completedCount, color: Theme.success, filter: .complete)
-                compactFilter("FAILED", value: summary.failedCount, color: Theme.danger, filter: .failed)
+                compactFilter(L("ACTIVE"), value: summary.activeCount, color: Theme.accent, filter: .active)
+                compactFilter(L("PAUSED"), value: summary.pausedCount, color: Theme.warning, filter: .paused)
+                compactFilter(L("DONE"), value: summary.completedCount, color: Theme.success, filter: .complete)
+                compactFilter(L("FAILED"), value: summary.failedCount, color: Theme.danger, filter: .failed)
             }
         }
         .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -142,7 +142,7 @@ struct QueueList: View {
 
     private var summaryRail: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("TRANSFER STATE")
+            Text(L("TRANSFER STATE"))
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                 .tracking(0.8)
                 .foregroundStyle(Theme.muted)
@@ -153,7 +153,7 @@ struct QueueList: View {
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.top, 18)
 
-            Text(summary.totalCount == 1 ? "job total" : "jobs total")
+            Text(summary.totalCount == 1 ? L("job total") : L("jobs total"))
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(Theme.muted)
                 .padding(.top, 2)
@@ -162,16 +162,16 @@ struct QueueList: View {
                 .padding(.top, 24)
 
             VStack(spacing: 0) {
-                railFilter("ACTIVE", value: summary.activeCount, color: Theme.accent, filter: .active)
-                railFilter("PAUSED", value: summary.pausedCount, color: Theme.warning, filter: .paused)
-                railFilter("COMPLETE", value: summary.completedCount, color: Theme.success, filter: .complete)
-                railFilter("FAILED", value: summary.failedCount, color: Theme.danger, filter: .failed)
+                railFilter(L("ACTIVE"), value: summary.activeCount, color: Theme.accent, filter: .active)
+                railFilter(L("PAUSED"), value: summary.pausedCount, color: Theme.warning, filter: .paused)
+                railFilter(L("COMPLETE"), value: summary.completedCount, color: Theme.success, filter: .complete)
+                railFilter(L("FAILED"), value: summary.failedCount, color: Theme.danger, filter: .failed)
             }
             .padding(.top, 7)
 
             Spacer(minLength: 18)
 
-            Text("OUTPUT")
+            Text(L("OUTPUT"))
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                 .tracking(0.8)
                 .foregroundStyle(Theme.muted)
@@ -206,17 +206,17 @@ struct QueueList: View {
 
     private var filterHeader: some View {
         HStack {
-            Text("FILTERS")
+            Text(L("FILTERS"))
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                 .tracking(0.8)
                 .foregroundStyle(Theme.muted)
             Spacer()
             if !selectedFilters.isEmpty {
-                Button("RESET") { selectedFilters.removeAll() }
+                Button(L("RESET")) { selectedFilters.removeAll() }
                     .buttonStyle(.plain)
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                     .foregroundStyle(Theme.accent)
-                    .accessibilityLabel("Clear queue filters")
+                    .accessibilityLabel(L("Clear queue filters"))
             }
         }
     }
@@ -251,34 +251,34 @@ struct QueueList: View {
                     Button {
                         model.queue.pauseAllActive()
                     } label: {
-                        Label("Pause all", systemImage: "pause.circle.fill")
+                        Label(L("Pause all"), systemImage: "pause.circle.fill")
                     }
                     .disabled(model.queue.pausableCount == 0)
                     .opacity(model.queue.pausableCount == 0 ? 0.45 : 1)
-                    .help(batchHelp("Pause", count: model.queue.pausableCount))
-                    .accessibilityLabel("Pause all downloads")
-                    .accessibilityHint(batchHelp("Pause", count: model.queue.pausableCount))
+                    .help(batchHelp(.pause, count: model.queue.pausableCount))
+                    .accessibilityLabel(L("Pause all downloads"))
+                    .accessibilityHint(batchHelp(.pause, count: model.queue.pausableCount))
 
                     Button {
                         model.queue.resumeAllPaused()
                     } label: {
-                        Label("Resume all", systemImage: "play.circle.fill")
+                        Label(L("Resume all"), systemImage: "play.circle.fill")
                     }
                     .disabled(model.queue.resumableCount == 0)
                     .opacity(model.queue.resumableCount == 0 ? 0.45 : 1)
-                    .help(batchHelp("Resume", count: model.queue.resumableCount))
-                    .accessibilityLabel("Resume all downloads")
-                    .accessibilityHint(batchHelp("Resume", count: model.queue.resumableCount))
+                    .help(batchHelp(.resume, count: model.queue.resumableCount))
+                    .accessibilityLabel(L("Resume all downloads"))
+                    .accessibilityHint(batchHelp(.resume, count: model.queue.resumableCount))
 
                     Button {
                         confirmingCancelAll = true
                     } label: {
-                        Label("Cancel all…", systemImage: "xmark.circle.fill")
+                        Label(L("Cancel all…"), systemImage: "xmark.circle.fill")
                     }
                     .foregroundStyle(Theme.danger)
-                    .help(batchHelp("Cancel", count: model.queue.cancellableCount))
-                    .accessibilityLabel("Cancel all downloads")
-                    .accessibilityHint(batchHelp("Cancel", count: model.queue.cancellableCount))
+                    .help(batchHelp(.cancel, count: model.queue.cancellableCount))
+                    .accessibilityLabel(L("Cancel all downloads"))
+                    .accessibilityHint(batchHelp(.cancel, count: model.queue.cancellableCount))
 
                     Spacer()
                 }
@@ -295,11 +295,11 @@ struct QueueList: View {
                         Button {
                             model.queue.clearSettled()
                         } label: {
-                            Label("Clear finished", systemImage: "trash")
+                            Label(L("Clear finished"), systemImage: "trash")
                         }
                         .buttonStyle(QueueBatchActionButtonStyle(color: Theme.warning))
                         .disabled(retryingAllChannel != nil)
-                        .help("Remove finished, failed and cancelled downloads from the list; downloaded files are kept")
+                        .help(L("Remove finished, failed and cancelled downloads from the list; downloaded files are kept"))
                     }
                 }
             }
@@ -325,12 +325,14 @@ struct QueueList: View {
                 } else {
                     Image(systemName: symbol)
                 }
-                Text("Retry failed · \(channel.displayName)")
+                Text(L("Retry failed · {0}", channel.displayName))
             }
         }
         .buttonStyle(QueueBatchActionButtonStyle(color: color))
         .disabled(retryingAllChannel != nil)
-        .help("Retry \(model.retryableFailedCount) failed yt-dlp operation\(model.retryableFailedCount == 1 ? "" : "s") with \(channel.displayName)")
+        .help(model.retryableFailedCount == 1
+            ? L("Retry 1 failed yt-dlp operation with {0}", channel.displayName)
+            : L("Retry {0} failed yt-dlp operations with {1}", model.retryableFailedCount, channel.displayName))
     }
 
     private func retryAllFailed(using channel: YtdlpEngineChannel) {
@@ -356,30 +358,41 @@ struct QueueList: View {
 
     private var cancelAllTitle: String {
         let count = model.queue.cancellableCount
-        return count == 1 ? "Cancel 1 download?" : "Cancel \(count) downloads?"
+        return count == 1 ? L("Cancel 1 download?") : L("Cancel {0} downloads?", count)
     }
 
     private var cancelAllButtonTitle: String {
-        model.queue.cancellableCount == 1 ? "Cancel download" : "Cancel downloads"
+        model.queue.cancellableCount == 1 ? L("Cancel download") : L("Cancel downloads")
     }
 
-    private func batchHelp(_ action: String, count: Int) -> String {
-        guard count > 0 else { return "No downloads to \(action.lowercased())" }
-        return "\(action) \(count) download\(count == 1 ? "" : "s")"
+    private enum BatchAction { case pause, resume, cancel }
+
+    private func batchHelp(_ action: BatchAction, count: Int) -> String {
+        switch (action, count) {
+        case (.pause, 0): L("No downloads to pause")
+        case (.pause, 1): L("Pause 1 download")
+        case (.pause, _): L("Pause {0} downloads", count)
+        case (.resume, 0): L("No downloads to resume")
+        case (.resume, 1): L("Resume 1 download")
+        case (.resume, _): L("Resume {0} downloads", count)
+        case (.cancel, 0): L("No downloads to cancel")
+        case (.cancel, 1): L("Cancel 1 download")
+        case (.cancel, _): L("Cancel {0} downloads", count)
+        }
     }
 
     private var emptyState: some View {
         VStack(spacing: 20) {
             BendingMark()
             VStack(spacing: 6) {
-                Text("QUEUE_EMPTY")
+                Text(L("QUEUE_EMPTY"))
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
                     .tracking(1)
                     .foregroundStyle(Theme.accent)
-                Text("Nothing here yet")
+                Text(L("Nothing here yet"))
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
-                Text("Paste a video link to download it.")
+                Text(L("Paste a video link to download it."))
                     .font(.callout)
                     .foregroundStyle(Theme.muted)
             }
@@ -392,10 +405,10 @@ struct QueueList: View {
             Image(systemName: "line.3.horizontal.decrease.circle")
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(Theme.muted)
-            Text("No items match these filters")
+            Text(L("No items match these filters"))
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.textPrimary)
-            Button("Reset filters") { selectedFilters.removeAll() }
+            Button(L("Reset filters")) { selectedFilters.removeAll() }
                 .buttonStyle(.plain)
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.accent)
@@ -428,9 +441,9 @@ struct QueueFilterButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label.capitalized): \(value)")
-        .accessibilityValue(selected ? "Selected" : "Not selected")
-        .accessibilityHint("Toggle this queue filter")
+        .accessibilityLabel(label.capitalized + ": " + String(value))
+        .accessibilityValue(selected ? L("Selected") : L("Not selected"))
+        .accessibilityHint(L("Toggle this queue filter"))
     }
 
     private var compactLabel: some View {
@@ -439,7 +452,7 @@ struct QueueFilterButton: View {
                 .font(.system(size: selected ? 8 : 5, weight: .bold))
                 .foregroundStyle(color)
                 .frame(width: 8)
-            Text("\(label) \(twoDigitValue)")
+            Text(verbatim: "\(label) \(twoDigitValue)")
                 .foregroundStyle(selected ? Theme.textPrimary : Theme.muted)
         }
         .padding(.horizontal, 6)

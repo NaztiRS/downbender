@@ -10,8 +10,8 @@ public enum YtdlpEngineChannel: String, CaseIterable, Codable, Identifiable, Sen
 
     public var displayName: String {
         switch self {
-        case .stable: "Stable"
-        case .nightly: "Nightly"
+        case .stable: L("Stable")
+        case .nightly: L("Nightly")
         }
     }
 }
@@ -50,15 +50,15 @@ public enum YtdlpEngineSelectionError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .nightlyNotInstalled:
-            "Nightly isn't installed yet. Download the latest fixes first."
+            L("Nightly isn't installed yet. Download the latest fixes first.")
         case .installationInProgress:
-            "The latest yt-dlp fixes are already being installed."
+            L("The latest yt-dlp fixes are already being installed.")
         case .unexpectedInstallLocation:
-            "The nightly engine was installed in an unexpected location. Stable remains active."
+            L("The nightly engine was installed in an unexpected location. Stable remains active.")
         case .validationFailed(let message):
-            "Nightly couldn't launch or report its version. Stable is active. \(message)"
+            L("Nightly couldn't launch or report its version. Stable is active. {0}", message)
         case .installationFailed(let message, let fallback):
-            "Couldn't install the latest fixes. \(fallback.displayName) remains active. \(message)"
+            L("Couldn't install the latest fixes. {0} remains active. {1}", fallback.displayName, message)
         }
     }
 }

@@ -48,7 +48,7 @@ public enum ChromiumNativeMessagingError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .hostNotExecutable(let url):
-            "Downbender's browser helper is missing or not executable at \(url.path)."
+            L("Downbender's browser helper is missing or not executable at {0}.", url.path)
         }
     }
 }

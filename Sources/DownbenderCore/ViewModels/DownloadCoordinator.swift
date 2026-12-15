@@ -42,7 +42,7 @@ public final class DownloadCoordinator {
     ) async {
         // Defensive: pump() only starts items that went through start(), which requires a format.
         guard let format = item.format else {
-            item.state = .failed("No format selected.")
+            item.state = .failed(L("No format selected."))
             return
         }
         item.failureDiagnostics = nil
@@ -97,7 +97,7 @@ public final class DownloadCoordinator {
                 // Stage delivery metadata until inspection finishes. A pause/cancel during
                 // ffprobe must not leave a fallback warning attached to an unfinished item.
                 var deliveredNote = useOriginalCodecMKV
-                    ? "MP4 unavailable; saved as MKV"
+                    ? L("MP4 unavailable; saved as MKV")
                     : ""
                 var deliveredMismatch = useOriginalCodecMKV
 
@@ -110,7 +110,7 @@ public final class DownloadCoordinator {
                             if dims.height == height {
                                 dimensionsNote = "\(dims.width)×\(dims.height)"
                             } else {
-                                dimensionsNote = "Requested \(height)p, got \(dims.height)p"
+                                dimensionsNote = L("Requested {0}p, got {1}p", height, dims.height)
                                 deliveredMismatch = true
                             }
                             deliveredNote = useOriginalCodecMKV

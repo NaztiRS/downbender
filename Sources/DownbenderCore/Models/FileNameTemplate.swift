@@ -62,32 +62,32 @@ public enum FileNameTemplate {
 
     public static func validationMessage(for value: String) -> String? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return "Enter a file name template." }
+        if trimmed.isEmpty { return L("Enter a file name template.") }
         if trimmed.count > maximumLength {
-            return "Keep the template under \(maximumLength) characters."
+            return L("Keep the template under {0} characters.", maximumLength)
         }
         if trimmed.first == "-" {
-            return "The file name cannot begin with “-”."
+            return L("The file name cannot begin with “-”.")
         }
         if trimmed.first == "~" || trimmed.contains("$") {
-            return "Home and environment-variable expansion are not allowed."
+            return L("Home and environment-variable expansion are not allowed.")
         }
         if trimmed.contains("/") || trimmed.contains("\\") || trimmed.contains(":") {
-            return "Use a file name only; folders and “:” are not allowed."
+            return L("Use a file name only; folders and “:” are not allowed.")
         }
         if trimmed.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) {
-            return "Control characters are not allowed."
+            return L("Control characters are not allowed.")
         }
         guard let placeholders = parsePlaceholders(trimmed) else {
-            return "Use supported fields such as %(title)s, and write a literal % as %%."
+            return L("Use supported fields such as %(title)s, and write a literal % as %%.")
         }
         let extensions = placeholders.filter { $0.field == "ext" }
         guard extensions.count == 1, extensions[0].source == "%(ext)s",
               trimmed.hasSuffix(".%(ext)s") else {
-            return "End the template with exactly one .%(ext)s."
+            return L("End the template with exactly one .%(ext)s.")
         }
         guard placeholders.contains(where: { $0.field != "ext" }) else {
-            return "Include a naming field such as %(title)s or %(id)s."
+            return L("Include a naming field such as %(title)s or %(id)s.")
         }
         return nil
     }
@@ -106,11 +106,11 @@ public enum FileNameTemplate {
         else { return nil }
 
         let samples = [
-            "title": "My video",
+            "title": L("My video"),
             "id": "a1b2c3",
-            "uploader": "Example Creator",
+            "uploader": L("Example Creator"),
             "uploader_id": "creator123",
-            "channel": "Example Channel",
+            "channel": L("Example Channel"),
             "channel_id": "UC123",
             "upload_date": "20260725",
             "release_date": "20260725",
