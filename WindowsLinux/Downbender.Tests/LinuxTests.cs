@@ -15,6 +15,7 @@ internal static partial class Tests
         TestExtensionCopy();
         TestLinuxBrowserFolders();
         TestLinuxBrowserSearch();
+        TestLinuxCaller();
         await Task.CompletedTask;
     }
 
@@ -151,6 +152,34 @@ internal static partial class Tests
         await Close(dialog);
         owner.Close();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void TestLinuxCaller()
+    {
+        // Downbender (100) ← AppRun ← the AppImage's runtime ← Chrome.
+        var chain = new SignalProcesses();
+        chain.Parents[100] = 101;
+        chain.Parents[101] = 102;
+        chain.Parents[102] = 103;
+        chain.Images[101] = new("AppRun", "/tmp/.mount_x/AppRun");
+        chain.Images[102] = new("Downbender-linux-x64.AppImage", "/home/a/Downbender-linux-x64.AppImage");
+        chain.Images[103] = new("chrome", "/opt/google/chrome/chrome");
+        Check(BrowserCaller.Identify(["Downbender", BrowserBridge.Origin], chain) == ExtensionBrowser.Chrome,
+            "Look past the AppImage's launchers to the browser that started the helper");
+        Check(BrowserCaller.Classify(new("chromium", "/usr/lib/chromium/chromium")) == ExtensionBrowser.Chromium
+              && BrowserCaller.Classify(new("chrome", "/usr/lib/chromium/chrome")) == ExtensionBrowser.Chromium
+              && BrowserCaller.Classify(new("brave", "/opt/brave.com/brave/brave")) == ExtensionBrowser.Brave
+              && BrowserCaller.Classify(new("msedge", "/opt/microsoft/msedge/msedge")) == ExtensionBrowser.Edge,
+            "Recognise Chromium, Brave and Edge by their Linux programs");
+
+        string proc = Path.Combine(Root, "proc");
+        Directory.CreateDirectory(Path.Combine(proc, "123"));
+        File.WriteAllText(Path.Combine(proc, "123", "stat"), "123 (chrome (x)) S 77 123 123 0 -1 4194560");
+        File.CreateSymbolicLink(Path.Combine(proc, "123", "exe"), "/opt/google/chrome/chrome");
+        var lookup = new LinuxProcessLookup(proc);
+        Check(lookup.ParentOf(123) == 77 && lookup.ParentOf(999) == null, "Read a process's parent from /proc");
+        Check(lookup.Image(123) == new ProcessImage("chrome", "/opt/google/chrome/chrome") && lookup.OwnerOf(5) == null,
+            "Read a process's program from /proc");
     }
 
     private static void TestLinuxBrowserSearch()

@@ -28,7 +28,8 @@ internal interface IProcessLookup
 /// Which browser started this native host. On Windows, Chromium browsers pass
 /// --parent-window=&lt;HWND&gt; (0 when the request comes from the extension's service worker, which
 /// has no window) and start the host directly or, depending on version and policy, through
-/// cmd.exe. So the window's owner is asked first, then the parent process, past cmd.exe. Null
+/// cmd.exe. So the window's owner is asked first, then the parent process, past cmd.exe. On Linux
+/// there is no window handle: the parent process is asked, past the AppImage's launchers. Null
 /// when it cannot tell, for example for a Chromium browser Downbender does not offer (Vivaldi,
 /// Opera) reading Chrome's registration.
 /// </summary>
@@ -43,16 +44,24 @@ internal static class BrowserCaller
                 && Classify(processes.Image(owner)) is { } browser)
                 return browser;
             int? process = processes.ParentOf(processes.Current);
-            for (int hop = 0; hop < 3 && process is { } id; hop++)
+            for (int hop = 0; hop < 4 && process is { } id; hop++)
             {
                 if (processes.Image(id) is not { } image) return null;
-                if (!string.Equals(FileName(image.Name), "cmd.exe", StringComparison.OrdinalIgnoreCase)) return Classify(image);
+                if (!IsLauncher(FileName(image.Name))) return Classify(image);
                 process = processes.ParentOf(id);
             }
         }
         catch (Exception) { }
         return null;
     }
+
+    /// <summary>
+    /// What may stand between the browser and Downbender: cmd.exe on Windows; on Linux a shell, the
+    /// AppImage's runtime (the .AppImage file itself) and its AppRun.
+    /// </summary>
+    private static bool IsLauncher(string name) =>
+        name.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase)
+        || name is "sh" or "bash" or "dash" or "AppRun" || name.EndsWith(".AppImage", StringComparison.Ordinal);
 
     /// <summary>The non-zero window handle of --parent-window=&lt;decimal&gt;, if any.</summary>
     internal static long? ParentWindow(IReadOnlyList<string> arguments)
@@ -76,6 +85,16 @@ internal static class BrowserCaller
         string name = FileName(image.Name);
         if (name.Equals("msedge.exe", StringComparison.OrdinalIgnoreCase)) return ExtensionBrowser.Edge;
         if (name.Equals("brave.exe", StringComparison.OrdinalIgnoreCase)) return ExtensionBrowser.Brave;
+        // Linux: /opt/microsoft/msedge/msedge, /opt/brave.com/brave/brave, /opt/google/chrome/chrome and
+        // Chromium's /usr/lib/chromium/chromium (or chrome, in some distributions).
+        if (name is "msedge") return ExtensionBrowser.Edge;
+        if (name is "brave") return ExtensionBrowser.Brave;
+        if (name is "chrome" or "chromium")
+        {
+            string where = image.Path ?? "";
+            if (where.Contains("/chromium", StringComparison.Ordinal)) return ExtensionBrowser.Chromium;
+            return name == "chrome" && where.Contains("/google/chrome", StringComparison.Ordinal) ? ExtensionBrowser.Chrome : null;
+        }
         if (!name.Equals("chrome.exe", StringComparison.OrdinalIgnoreCase)) return null;
         string product = image.Product ?? "";
         if (product.Contains("Chromium", StringComparison.OrdinalIgnoreCase)) return ExtensionBrowser.Chromium;

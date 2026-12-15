@@ -426,7 +426,8 @@ public static class BrowserBridge
     /// extension's origin, then --parent-window, as its arguments. Null for any other process.
     /// </summary>
     internal static HostCall? HostCallOf(string[] arguments, Func<string, string?>? env = null) => arguments is [_, Origin, ..]
-        ? new(() => OperatingSystem.IsWindows() ? BrowserCaller.Identify(arguments, new WindowsProcessLookup()) : null,
+        ? new(() => OperatingSystem.IsWindows() ? BrowserCaller.Identify(arguments, new WindowsProcessLookup())
+                : OperatingSystem.IsLinux() ? BrowserCaller.Identify(arguments, new LinuxProcessLookup()) : null,
             Desktop.Launcher(env), ExtensionSignals.Beside(Manifest))
         : null;
 
