@@ -19,6 +19,7 @@ internal static partial class Tests
         TestLinuxBrowserSearch();
         TestLinuxCaller();
         TestLinuxNotifications();
+        TestLinuxCookies();
         await Task.CompletedTask;
     }
 
@@ -186,6 +187,24 @@ internal static partial class Tests
         await Close(dialog);
         owner.Close();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void TestLinuxCookies()
+    {
+        const CookiePlatform linux = CookiePlatform.Linux;
+        Check(Cookies.Installed(p => p == "/home/a/snap/firefox/common/.mozilla/firefox", linux, "/home/a").Select(b => b.Id)
+              .SequenceEqual(["firefox"]), "Find Firefox installed as a Snap");
+        Check(Cookies.Installed(p => p == "/home/a/.config/google-chrome" || p == "/home/a/.mozilla/firefox", linux, "/home/a")
+              .Select(b => b.Id).SequenceEqual(["firefox", "chrome"]), "Find the Linux browsers' profile folders");
+        Check(Cookies.For(linux).All(b => b.Support == CookieSupport.Works && b.Warning == null)
+              && Cookies.Find("chrome", linux)!.Label == "Google Chrome" && Cookies.Find("firefox", linux)!.Label == "Firefox · recommended",
+            "Promise no Windows trouble with cookies on Linux");
+        Check(Cookies.DescribeFailure("ERROR: cannot decrypt v11 cookies: no key found", linux) is
+              { ActionId: ErrorHints.OpenSettingsCookies } keyring && keyring.Detail.Contains("keyring") && !keyring.Detail.Contains("Windows"),
+            "Explain a locked keyring on Linux");
+        Check(Cookies.DescribeFailure("ERROR: database is locked (cookie)", linux) is
+              { Title: "Close your browser first", ActionId: ErrorHints.Retry } locked && !locked.Detail.Contains("Windows"),
+            "Explain a busy cookie file without Windows words");
     }
 
     private static void TestLinuxNotifications()

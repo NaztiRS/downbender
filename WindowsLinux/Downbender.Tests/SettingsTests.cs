@@ -193,15 +193,15 @@ internal static partial class Tests
 
     private static void TestCookiesAndHints()
     {
-        Check(Cookies.All.Select(b => b.Id).SequenceEqual(["firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium"])
-            && Cookies.All[0].Support == CookieSupport.Works && Cookies.Find("CHROME")!.Support == CookieSupport.Blocked
-            && Cookies.Find("safari") == null, "List the Windows cookie browsers, Firefox first and no Safari");
-        Check(Cookies.Find("firefox")!.Warning == null && Cookies.Find("chrome")!.Warning!.Contains("app-bound encryption")
-            && Cookies.Find("edge")!.Warning!.Contains("Close Microsoft Edge completely")
-            && Cookies.Find("vivaldi")!.Warning!.StartsWith("Close Vivaldi completely"), "Warn about each browser that needs care");
+        Check(Cookies.For(CookiePlatform.Windows).Select(b => b.Id).SequenceEqual(["firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium"])
+            && Cookies.For(CookiePlatform.Windows)[0].Support == CookieSupport.Works && Cookies.Find("CHROME", CookiePlatform.Windows)!.Support == CookieSupport.Blocked
+            && Cookies.Find("safari", CookiePlatform.Windows) == null, "List the Windows cookie browsers, Firefox first and no Safari");
+        Check(Cookies.Find("firefox", CookiePlatform.Windows)!.Warning == null && Cookies.Find("chrome", CookiePlatform.Windows)!.Warning!.Contains("app-bound encryption")
+            && Cookies.Find("edge", CookiePlatform.Windows)!.Warning!.Contains("Close Microsoft Edge completely")
+            && Cookies.Find("vivaldi", CookiePlatform.Windows)!.Warning!.StartsWith("Close Vivaldi completely"), "Warn about each browser that needs care");
         Check(Cookies.Arguments("firefox").SequenceEqual(["--cookies-from-browser", "firefox"]) && Cookies.Arguments(null).Length == 0
             && Cookies.Arguments("netscape").Length == 0, "Pass only known browsers to yt-dlp");
-        var installed = Cookies.Installed(path => path.Contains("Mozilla") || path.Contains(@"Microsoft\Edge"));
+        var installed = Cookies.Installed(path => path.Contains("Mozilla") || path.Contains(@"Microsoft\Edge"), CookiePlatform.Windows);
         Check(installed.Select(b => b.Id).SequenceEqual(["firefox", "edge"]), "Offer only browsers with a profile folder");
 
         Check(ErrorHints.For("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser") is
@@ -548,7 +548,7 @@ internal static partial class Tests
 
         preferences.Sounds = false;
         preferences.CookiesBrowser = "edge";
-        Check(Find<ToggleSwitch>("Sounds").IsChecked == false && Find<TextBlock>("CookiesWarning").IsVisible
+        Check(Find<ToggleSwitch>("Sounds").IsChecked == false && Find<TextBlock>("CookiesWarning").IsVisible == (Cookies.Find("edge")!.Warning != null)
             && cookies.SelectedItem as string == Cookies.Find("edge")!.Label && Preferences.Load(preferences.Path!).Sounds == false,
             "Show and save changes made outside Settings, such as from the tray");
         preferences.Sounds = true;
