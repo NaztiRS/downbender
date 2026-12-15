@@ -217,6 +217,11 @@ internal static partial class Tests
               && FreedesktopNotifications.Target(content, "action") == DeepLink.Reveal(job)
               && FreedesktopNotifications.Target(content, "other") == null, "Follow the notification's click and its button");
 
+        var hostile = content with { Body = "<a href=\"https://evil.example\">Clip</a> & <img src=x>" };
+        Check(FreedesktopNotifications.Body(hostile, markup: true) == "&lt;a href=\"https://evil.example\"&gt;Clip&lt;/a&gt; &amp; &lt;img src=x&gt;"
+              && FreedesktopNotifications.Body(hostile, markup: false) == hostile.Body,
+            "Show a download's title as text, never as the notification's markup");
+
         const string complete = "/usr/share/sounds/freedesktop/stereo/complete.oga";
         const string warning = "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga";
         string[] dirs = ["/usr/local/bin", "/usr/bin"];

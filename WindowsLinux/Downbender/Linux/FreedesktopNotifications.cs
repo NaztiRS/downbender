@@ -15,22 +15,50 @@ internal sealed class FreedesktopNotifications : INotificationSink
 
     private readonly Connection connection;
     private readonly Action<DeepLink> open;
+    private readonly bool markup;
     private readonly object gate = new();
     private (uint Id, ToastContent Content)? current;
 
-    private FreedesktopNotifications(Connection connection, Action<DeepLink> open)
+    private FreedesktopNotifications(Connection connection, Action<DeepLink> open, bool markup)
     {
         this.connection = connection;
         this.open = open;
+        this.markup = markup;
     }
 
     /// <summary>Null when the desktop has no notification service; completions then play a sound.</summary>
     public static FreedesktopNotifications? Create(Action<DeepLink> open)
     {
         if (!LinuxDesktop.HasService(Service, Timeout, orActivatable: true)) return null;
-        var notifications = new FreedesktopNotifications(Connection.Session, open);
+        var notifications = new FreedesktopNotifications(Connection.Session, open, SupportsMarkup(Connection.Session));
         _ = notifications.ListenAsync();
         return notifications;
+    }
+
+    /// <summary>
+    /// The body as the server reads it. Servers with "body-markup" (GNOME's among them) read a little
+    /// HTML there, and the body holds download titles chosen by websites: escaped, they stay text.
+    /// </summary>
+    internal static string Body(ToastContent content, bool markup) =>
+        markup ? content.Body.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;") : content.Body;
+
+    // Unknown capabilities count as markup: escaped text shows a stray entity at worst, never a link.
+    private static bool SupportsMarkup(Connection connection)
+    {
+        try
+        {
+            var call = Task.Run(() => connection.CallMethodAsync(GetCapabilities(connection),
+                (message, _) => message.GetBodyReader().ReadArrayOfString(), null));
+            return !call.Wait(Timeout) || call.Result.Contains("body-markup");
+        }
+        catch (Exception) { return true; }
+    }
+
+    private static MessageBuffer GetCapabilities(Connection connection)
+    {
+        using var writer = connection.GetMessageWriter();
+        writer.WriteMethodCallHeader(Service, ObjectPath, Service, "GetCapabilities", null, MessageFlags.None);
+        return writer.CreateMessage();
     }
 
     internal static string[] Actions(ToastContent content) => ["default", "Open Downbender", "action", content.ActionTitle];
@@ -103,7 +131,7 @@ internal sealed class FreedesktopNotifications : INotificationSink
         writer.WriteUInt32(replaces);
         writer.WriteString(DesktopEntry.IconName);
         writer.WriteString(content.Heading);
-        writer.WriteString(content.Body);
+        writer.WriteString(Body(content, markup));
         writer.WriteArray(Actions(content));
         // The desktop entry gives the notification Downbender's name and icon in GNOME's list.
         writer.WriteDictionary(new Dictionary<string, Variant> { ["desktop-entry"] = new("downbender") });
