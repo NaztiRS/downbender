@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Cuts a release end to end: checks the tree, runs the tests, builds the DMG
-# and the self-updater zip, builds the Windows installer and its update feed
-# (scripts/release-windows.sh), tags vX.Y.Z and publishes the GitHub release.
+# and the self-updater zip, creates the draft release and uploads them, then
+# pushes the tag vX.Y.Z: .github/workflows/release.yml builds the Windows and
+# Linux files on GitHub's runners and attaches them (a home connection times
+# out on a gigabyte). Once they are there it publishes the release.
 #
 # The version comes from Sources/DownbenderCore/Version.swift — bump it there
 # (and commit) before running this.
@@ -11,10 +13,12 @@
 # releases/latest/download/..., so the site must not change before the release
 # that has those files is published.
 #
-# If an upload fails, the release stays a draft and main stays unpushed. Finish
-# it by hand once the problem is gone (each step can be repeated):
+# If an upload or the release workflow fails, the release stays a draft and
+# main stays unpushed. Finish it by hand once the problem is gone (each step can
+# be repeated; the workflow skips a system whose files are already attached):
 #   gh release upload vX.Y.Z Downbender.dmg Downbender.zip --clobber
-#   scripts/release-windows.sh upload vX.Y.Z
+#   gh run rerun <run> (Actions → Release), or scripts/release-windows.sh and
+#   scripts/release-linux.sh build + upload vX.Y.Z from this machine
 #   gh release edit vX.Y.Z --draft=false
 #   git push origin main
 #   scripts/update-cask.sh
@@ -59,18 +63,41 @@ upload() {
 echo "Releasing Downbender $VERSION"
 scripts/test.sh
 scripts/make-dmg.sh
-# Before tagging, so a failed Windows build stops the release instead of
-# publishing one without the installer the website links to.
-scripts/release-windows.sh build
+
+# The draft first: the release workflow attaches the Windows and Linux files to it.
+# RELEASE_NOTES may name a file with the notes; otherwise GitHub writes them.
+if [ -n "${RELEASE_NOTES:-}" ]; then
+  gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "Downbender $VERSION" --notes-file "$RELEASE_NOTES" --draft
+else
+  gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "Downbender $VERSION" --generate-notes --draft
+fi
+# Assets go up one at a time: batching them has hit upload timeouts before.
+upload Downbender.dmg
+upload Downbender.zip
 
 git tag "$TAG"
 git push origin "$TAG"
 
-# Assets go up one at a time: batching them has hit upload timeouts before.
-gh release create "$TAG" --title "Downbender $VERSION" --generate-notes --draft
-upload Downbender.dmg
-upload Downbender.zip
-scripts/release-windows.sh upload "$TAG"
+# The tag starts the release workflow; wait for it, then check what it attached.
+run=""
+for _ in $(seq 1 30); do
+  run=$(gh run list --workflow release.yml --branch "$TAG" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+  [ -n "$run" ] && break
+  sleep 10
+done
+if [ -z "$run" ] || ! gh run watch "$run" --exit-status --interval 30 > /dev/null; then
+  echo "error: the release workflow for $TAG did not finish; the release stays a draft." \
+    "Fix it and rerun it from the Actions tab, then publish as described at the top." >&2
+  exit 1
+fi
+assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+for file in Downbender.dmg Downbender.zip Downbender-win-Setup.exe Downbender-win-Portable.zip releases.win.json \
+  Downbender-linux-x64.AppImage releases.linux.json; do
+  if ! grep -qx "$file" <<< "$assets"; then
+    echo "error: $TAG has no $file; the release stays a draft." >&2
+    exit 1
+  fi
+done
 gh release edit "$TAG" --draft=false
 # Now the website (GitHub Pages, from main) may point at the new files.
 git push origin main

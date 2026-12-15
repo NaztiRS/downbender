@@ -13,8 +13,8 @@
 
 <p align="center">
   <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg"><strong>Download for macOS</strong></a>
-  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-win-Setup.exe"><strong>Download for Windows (beta)</strong></a>
-  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-linux-x64.AppImage"><strong>Download for Linux (beta)</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe"><strong>Download for Windows (beta)</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-linux-x64.AppImage"><strong>Download for Linux (beta)</strong></a>
   · <a href="https://naztirs.github.io/downbender/">Website</a>
   · <a href="https://github.com/NaztiRS/downbender/releases">Releases</a>
 </p>
@@ -43,7 +43,7 @@ Downbender for Windows is a separate .NET 10 and Avalonia app for Windows 10 and
 It includes the .NET runtime, yt-dlp, FFmpeg and Deno, and installs for your Windows account
 only, without administrator rights.
 
-1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-win-Setup.exe)**
+1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe)**
    and open it.
 2. The installer is not code-signed yet. If your browser says the file isn't commonly
    downloaded, keep it (in Edge: **···** → **Keep** → **Show more** → **Keep anyway**).
@@ -63,7 +63,7 @@ On Windows 11 with **Smart App Control** turned on, Windows may block Downbender
 not code-signed yet, and Smart App Control offers no way to run it anyway.
 
 **Portable alternative** — Download
-**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-win-Portable.zip)**,
+**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Portable.zip)**,
 right-click it and choose **Extract All**, then open **Downbender.exe** in the extracted folder.
 Keep the folder together. The portable copy also updates itself and does not appear in Settings.
 
@@ -110,7 +110,7 @@ Downbender for Linux is the same .NET 10 and Avalonia app as on Windows, package
 AppImage for 64-bit PCs that keeps itself up to date. It is tested on Ubuntu 26.04 and should run
 on other recent distributions. It includes the .NET runtime, yt-dlp, FFmpeg and Deno.
 
-1. Download **[Downbender-linux-x64.AppImage](https://github.com/NaztiRS/downbender/releases/download/v1.9.3/Downbender-linux-x64.AppImage)**
+1. Download **[Downbender-linux-x64.AppImage](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-linux-x64.AppImage)**
    and keep it where it will stay, for example in `~/Applications`.
 2. AppImages need FUSE 2. On Ubuntu 24.04 and later, install it once with
    `sudo apt install libfuse2t64` (on older Ubuntu and on Debian the package is `libfuse2`).
