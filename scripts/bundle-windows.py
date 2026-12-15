@@ -1,7 +1,7 @@
 """Build Downbender for Windows x64 and package it with Velopack.
 
 Runs on Windows, macOS or Linux with the .NET 10 SDK and Python 3.11+. Velopack's vpk is a local
-.NET tool (Windows/.config/dotnet-tools.json) and cross-packs for Windows from macOS or Linux.
+.NET tool (WindowsLinux/.config/dotnet-tools.json) and cross-packs for Windows from macOS or Linux.
 
 .build/windows/dist receives what a release publishes:
 
@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
-WINDOWS = ROOT / "Windows"
+WINDOWS = ROOT / "WindowsLinux"
 PROJECT = WINDOWS / "Downbender"
 WORK = ROOT / ".build" / "windows"
 CACHE = WORK / "cache"
@@ -75,7 +75,7 @@ YTDLP_VERSION = "2026.12.12"
 DENO_VERSION = "2.9.9"
 FFMPEG_VERSION = "9.1"
 AVALONIA_VERSION = "11.3.23"
-VELOPACK_VERSION = "1.2.161"  # keep in step with Windows/.config/dotnet-tools.json and the app
+VELOPACK_VERSION = "1.2.161"  # keep in step with WindowsLinux/.config/dotnet-tools.json and the app
 
 # The directory build: no %TEMP%\_MEI* extraction on every start, unlike the single-file yt-dlp.exe.
 YTDLP = Pin(f"yt-dlp_win-{YTDLP_VERSION}.zip",

@@ -9,7 +9,7 @@
     <ProjectReference Include="../Downbender.Core/Downbender.Core.csproj" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
-    <!-- Keep in step with vpk in Windows/.config/dotnet-tools.json and VELOPACK_VERSION in scripts/bundle-windows.py. -->
+    <!-- Keep in step with vpk in WindowsLinux/.config/dotnet-tools.json and VELOPACK_VERSION in scripts/bundle-windows.py. -->
     <PackageReference Include="Velopack" Version="1.2.161" />
     <AvaloniaResource Include="App.ico" />
     <!-- The empty queue's animated mark (macOS BendingMark): docs/assets/AppIcon.png at 3× its 146 px size. -->

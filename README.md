@@ -109,12 +109,12 @@ exactly that one) and Python 3.11+ on Windows, macOS or Linux. Use `python3` on 
 is the Python command.
 
 ```sh
-dotnet run --project Windows/Downbender.Tests -c Release
+dotnet run --project WindowsLinux/Downbender.Tests -c Release
 python scripts/bundle-windows.py
 ```
 
 The script downloads pinned tools, checks their SHA-256 digests, publishes the app and packs it
-with [Velopack](https://velopack.io) (`vpk`, a local .NET tool in `Windows/.config`), which can
+with [Velopack](https://velopack.io) (`vpk`, a local .NET tool in `WindowsLinux/.config`), which can
 build the Windows installer on macOS and Linux too. The installer, the portable ZIP and the update
 packages land in `.build/windows/dist`. Add `--no-pack` to stop after the app folder in
 `.build/windows/Downbender`.
@@ -123,7 +123,7 @@ On Windows, run the additional local HTTP and real media engine checks after pac
 Downbender first: these checks use the same browser connection as the app.
 
 ```powershell
-dotnet run --project Windows/Downbender.Tests -c Release -- .build/preview.png .build/windows/Downbender/tools
+dotnet run --project WindowsLinux/Downbender.Tests -c Release -- .build/preview.png .build/windows/Downbender/tools
 ```
 
 `pnpm release` builds the Windows files with the macOS ones and attaches them to the same

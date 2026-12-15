@@ -23,8 +23,8 @@ Downbender*.zip
 node_modules/
 
 # Windows desktop builds
-Windows/**/bin/
-Windows/**/obj/
+WindowsLinux/**/bin/
+WindowsLinux/**/obj/
 __pycache__/
 
 # Unpacked Windows test builds dropped at the repo root (ffmpeg.exe and ffprobe.exe

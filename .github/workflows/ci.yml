@@ -28,7 +28,7 @@ jobs:
       - name: Test the packaging script
         run: python -m unittest discover -s scripts -p "*_test.py"
       - name: Test the app
-        run: dotnet run --project Windows/Downbender.Tests -c Release
+        run: dotnet run --project WindowsLinux/Downbender.Tests -c Release
       - name: Build the installer and portable ZIP
         # Test builds use their own Velopack channel and version, so a copy installed for
         # testing never replaces itself with a published release.
@@ -50,7 +50,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Deno failed' }
           & "$app/tools/yt-dlp.exe" --version
           if ($LASTEXITCODE -ne 0) { throw 'yt-dlp failed' }
-          dotnet run --project Windows/Downbender.Tests -c Release --no-build -- .build/preview.png "$app/tools"
+          dotnet run --project WindowsLinux/Downbender.Tests -c Release --no-build -- .build/preview.png "$app/tools"
           if ($LASTEXITCODE -ne 0) { throw 'Checks with the installed tools failed' }
           $uninstall = Start-Process (Join-Path $root 'Update.exe') -ArgumentList 'uninstall', '--silent' -PassThru -Wait
           if ($uninstall.ExitCode -ne 0 -or (Test-Path "$app/Downbender.exe")) { throw 'Uninstall failed' }
