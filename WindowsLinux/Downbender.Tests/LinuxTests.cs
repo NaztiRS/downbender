@@ -9,8 +9,10 @@ internal static partial class Tests
     private static Func<string, string?> Env(params (string Name, string Value)[] variables) =>
         name => variables.FirstOrDefault(v => v.Name == name).Value;
 
+    // Linux paths and behaviour: run on Linux and macOS, not on Windows, where Path.Combine uses \.
     private static async Task TestLinux()
     {
+        if (OperatingSystem.IsWindows()) return;
         TestLinuxPaths();
         TestLinuxFileManager();
         TestDesktopEntry();
@@ -100,6 +102,7 @@ internal static partial class Tests
     // Checks that need Avalonia's UI thread (bitmaps, windows); run inside the headless session.
     private static async Task TestLinuxInterface()
     {
+        if (OperatingSystem.IsWindows()) return;
         using (var icon = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(DesktopEntry.MenuIcon())))
             Check(icon.PixelSize == new Avalonia.PixelSize(256, 256), "Give the app menu a 256 px icon");
         await TestLinuxExtensionDialog();

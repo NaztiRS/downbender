@@ -261,19 +261,7 @@ public partial class SettingsWindow : Window
             }
             CustomTemplate.Text = customDraft;
 
-            cookieChoices.Clear();
-            cookieChoices.Add(null);
-            var labels = new List<string> { "None" };
-            var browsers = Cookies.Installed().ToList();
-            // Keep a saved choice visible even if its profile folder is not found.
-            if (Cookies.Find(preferences.CookiesBrowser) is { } saved && !browsers.Contains(saved)) browsers.Add(saved);
-            foreach (var browser in browsers)
-            {
-                cookieChoices.Add(browser.Id);
-                labels.Add(browser.Label);
-            }
-            CookiesBrowser.ItemsSource = labels;
-            CookiesBrowser.SelectedIndex = Math.Max(0, cookieChoices.IndexOf(preferences.CookiesBrowser));
+            FillCookieChoices();
         }
         finally { loading = false; }
         RefreshGeneral();
@@ -333,8 +321,27 @@ public partial class SettingsWindow : Window
             if (quality >= 0) Quality.SelectedIndex = quality;
             int cookies = cookieChoices.IndexOf(preferences.CookiesBrowser);
             if (cookies >= 0) CookiesBrowser.SelectedIndex = cookies;
+            // Chosen elsewhere (the tray) for a browser the list leaves out: list it, as on opening.
+            else if (Cookies.Find(preferences.CookiesBrowser) != null) FillCookieChoices();
         }
         finally { loading = false; }
+    }
+
+    // The browsers with a profile folder, and the saved choice even if its folder is not found.
+    private void FillCookieChoices()
+    {
+        cookieChoices.Clear();
+        cookieChoices.Add(null);
+        var labels = new List<string> { "None" };
+        var browsers = Cookies.Installed().ToList();
+        if (Cookies.Find(preferences.CookiesBrowser) is { } saved && !browsers.Contains(saved)) browsers.Add(saved);
+        foreach (var browser in browsers)
+        {
+            cookieChoices.Add(browser.Id);
+            labels.Add(browser.Label);
+        }
+        CookiesBrowser.ItemsSource = labels;
+        CookiesBrowser.SelectedIndex = Math.Max(0, cookieChoices.IndexOf(preferences.CookiesBrowser));
     }
 
     private void ShowSaveError(string message)

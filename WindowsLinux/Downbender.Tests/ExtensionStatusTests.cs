@@ -307,7 +307,8 @@ internal static partial class Tests
         }
         async Task<Window> OpenDialog()
         {
-            _ = BrowserExtensionDialog.ShowAsync(owner, null, null, host);
+            // The Windows steps (AppData, the Folder box); LinuxTests checks the Linux ones.
+            _ = BrowserExtensionDialog.ShowAsync(owner, null, null, host, linux: false);
             Check(await Shows(() => owner.OwnedWindows.Count == 1), "Open the browser extension dialog");
             return owner.OwnedWindows[0];
         }

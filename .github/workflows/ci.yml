@@ -29,6 +29,8 @@ jobs:
         run: python -m unittest discover -s scripts -p "*_test.py"
       - name: Test the app
         run: dotnet run --project WindowsLinux/Downbender.Tests -c Release
+        env:
+          DOWNBENDER_TESTS_KEEP_GOING: 1
       - name: Build the installer and portable ZIP
         # Test builds use their own Velopack channel and version, so a copy installed for
         # testing never replaces itself with a published release.
