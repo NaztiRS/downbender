@@ -11,7 +11,37 @@ internal static partial class Tests
         TestLinuxPaths();
         TestLinuxFileManager();
         TestDesktopEntry();
+        TestExtensionCopy();
         await Task.CompletedTask;
+    }
+
+    private static void TestExtensionCopy()
+    {
+        string bundled = Path.Combine(Root, "bundled-extension"), target = Path.Combine(Root, "stable-extension");
+        Directory.CreateDirectory(Path.Combine(bundled, "icons"));
+        File.WriteAllText(Path.Combine(bundled, "manifest.json"), "{\"version\":\"1\"}");
+        File.WriteAllText(Path.Combine(bundled, "content.js"), "one");
+        File.WriteAllText(Path.Combine(bundled, "icons", "16.png"), "png");
+        string[] Listing(string folder) => Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(folder, f)).Where(f => f != ".downbender-source").Order().ToArray();
+
+        Check(ExtensionCopy.Ensure(bundled, target) == target && Listing(target).SequenceEqual(Listing(bundled))
+              && File.ReadAllText(Path.Combine(target, "manifest.json")) == "{\"version\":\"1\"}",
+            "Copy the browser extension to a folder that survives restarts");
+        string stamp = Path.Combine(target, ".downbender-source");
+        var stamped = File.GetLastWriteTimeUtc(stamp);
+        ExtensionCopy.Ensure(bundled, target);
+        Check(File.GetLastWriteTimeUtc(stamp) == stamped, "Leave an up-to-date extension copy alone");
+
+        File.WriteAllText(Path.Combine(bundled, "content.js"), "two");
+        File.Delete(Path.Combine(bundled, "icons", "16.png"));
+        Check(ExtensionCopy.Ensure(bundled, target) == target && Listing(target).SequenceEqual(Listing(bundled))
+              && File.ReadAllText(Path.Combine(target, "content.js")) == "two",
+            "Refresh the extension copy in place after an update");
+
+        Directory.Delete(bundled, recursive: true);
+        ExtensionCopy.Ensure(bundled, target);
+        Check(File.ReadAllText(Path.Combine(target, "content.js")) == "two", "Keep the extension copy when the app has none");
     }
 
     // Checks that need Avalonia's UI thread (bitmaps, windows); run inside the headless session.
