@@ -196,8 +196,10 @@ tray icon.
 With [Homebrew](https://brew.sh):
 
 ```bash
-brew install --cask naztirs/tap/downbender
+brew trust naztirs/tap && brew install --cask naztirs/tap/downbender
 ```
+
+Recent Homebrew versions only load apps from taps you trust; `brew trust` does that once.
 
 Or manually:
 
