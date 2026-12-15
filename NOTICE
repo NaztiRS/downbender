@@ -41,4 +41,4 @@ Downbender bundles the following third-party software inside its application bun
 Downbender's own source code: https://github.com/NaztiRS/downbender
 
 None of these binaries are stored in this repository. scripts/fetch-binaries.sh
-and scripts/bundle-windows.py fetch dependencies at build time.
+and scripts/bundle-desktop.py fetch dependencies at build time.

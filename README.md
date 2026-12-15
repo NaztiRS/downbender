@@ -110,7 +110,7 @@ is the Python command.
 
 ```sh
 dotnet run --project WindowsLinux/Downbender.Tests -c Release
-python scripts/bundle-windows.py
+python scripts/bundle-desktop.py
 ```
 
 The script downloads pinned tools, checks their SHA-256 digests, publishes the app and packs it

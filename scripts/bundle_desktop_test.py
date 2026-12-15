@@ -1,18 +1,20 @@
-"""Tests for scripts/bundle-windows.py. Run: python3 -m unittest discover -s scripts -p "*_test.py"."""
+"""Tests for scripts/bundle-desktop.py. Run: python3 -m unittest discover -s scripts -p "*_test.py"."""
 
 import hashlib
 import importlib.util
 import io
 import json
 import re
+import stat
+import tarfile
 import tempfile
 import unittest
 import urllib.error
 import zipfile
 from pathlib import Path
 
-SCRIPT = Path(__file__).with_name("bundle-windows.py")
-spec = importlib.util.spec_from_file_location("bundle_windows", SCRIPT)
+SCRIPT = Path(__file__).with_name("bundle-desktop.py")
+spec = importlib.util.spec_from_file_location("bundle_desktop", SCRIPT)
 bundle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bundle)
 
@@ -224,7 +226,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertTrue(bundle.FFMPEG.urls[0].startswith("https://github.com/"))
 
     def test_vpk_tool_matches_the_pinned_velopack_version(self):
-        manifest = json.loads((bundle.WINDOWS / ".config" / "dotnet-tools.json").read_text())
+        manifest = json.loads((bundle.DESKTOP / ".config" / "dotnet-tools.json").read_text())
         self.assertEqual(manifest["tools"]["vpk"]["version"], bundle.VELOPACK_VERSION)
         project = (bundle.PROJECT / "Downbender.csproj").read_text()
         reference = re.search(r'Include="Velopack"\s+Version="([^"]+)"', project)
@@ -255,6 +257,112 @@ class ConfigurationTests(unittest.TestCase):
         self.assertIn(bundle.FFMPEG_SOURCE.name, notice)
         self.assertIn(bundle.FFMPEG_SOURCE.sha256, notice)
         self.assertIn(bundle.REPOSITORY + "/releases", notice)
+        self.assertIn("Written offer", notice)
+
+
+class LinuxTests(unittest.TestCase):
+    """The --os linux build: its pins, tools, extension folder and published names."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        bundle.use(bundle.LINUX, work=Path(self.temp.name))
+
+    def tearDown(self):
+        bundle.use(bundle.WIN)
+        self.temp.cleanup()
+
+    def test_linux_pins_are_well_formed_and_versioned(self):
+        target = bundle.LINUX
+        for pin in [target.ytdlp, target.deno, target.ffmpeg, target.ffmpeg_source]:
+            self.assertRegex(pin.sha256, r"^[0-9a-f]{64}$", pin.name)
+            self.assertTrue(pin.urls and all(url.startswith("https://") for url in pin.urls), pin.name)
+        self.assertTrue(target.ytdlp.urls[0].endswith(f"/{bundle.YTDLP_VERSION}/yt-dlp_linux.zip"))
+        self.assertTrue(target.deno.urls[0].endswith(f"/v{bundle.DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip"))
+        self.assertIn(f"linux64-gpl-{bundle.FFMPEG_VERSION}.tar.xz", target.ffmpeg.urls[0])
+        self.assertEqual(target.runtime, "linux-x64")
+        self.assertEqual(target.channel, "linux")
+
+    def test_linux_tools_are_executables_in_the_directory_layout(self):
+        temp = Path(self.temp.name)
+        ytdlp, deno, ffmpeg = temp / "yt.zip", temp / "deno.zip", temp / "ffmpeg.tar.xz"
+        with zipfile.ZipFile(ytdlp, "w") as archive:
+            archive.writestr("yt-dlp_linux", "#!/bin/sh\n")
+            archive.writestr("_internal/base_library.zip", "x")
+        with zipfile.ZipFile(deno, "w") as archive:
+            archive.writestr("deno", "ELF")
+        with tarfile.open(ffmpeg, "w:xz") as archive:
+            for name in ["bin/ffmpeg", "bin/ffprobe", "LICENSE.txt"]:
+                data = name.encode()
+                info = tarfile.TarInfo("ffmpeg-n9.1-linux64-gpl-9.1/" + name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        files = {bundle.LINUX.ytdlp.name: ytdlp, bundle.LINUX.deno.name: deno, bundle.LINUX.ffmpeg.name: ffmpeg}
+        saved = bundle.fetch
+        bundle.fetch = lambda pin, *args, **kwargs: files[pin.name]
+        try:
+            bundle.TOOLS.mkdir(parents=True)
+            bundle.LICENSES.mkdir(parents=True)
+            bundle.tools()
+        finally:
+            bundle.fetch = saved
+        for name in ["yt-dlp", "deno", "ffmpeg", "ffprobe"]:
+            self.assertTrue((bundle.TOOLS / name).is_file(), name)
+            self.assertEqual(stat.S_IMODE((bundle.TOOLS / name).stat().st_mode), 0o755, name)
+        self.assertTrue((bundle.TOOLS / "_internal" / "base_library.zip").is_file())
+        self.assertFalse((bundle.TOOLS / "yt-dlp_linux").exists())
+        self.assertTrue((bundle.LICENSES / "FFmpeg-LICENSE.txt").is_file())
+
+    def test_linux_publishes_the_appimage_under_its_release_name(self):
+        assets = [{"RelativeFileName": "NaztiRS.Downbender.AppImage", "Type": "Portable"},
+                  {"RelativeFileName": "NaztiRS.Downbender-1.10.0-linux-full.nupkg", "Type": "Full"}]
+        self.assertEqual(bundle.distribution_names(assets)["NaztiRS.Downbender.AppImage"], "Downbender-linux-x64.AppImage")
+        with self.assertRaises(RuntimeError):
+            bundle.distribution_names(assets[1:])
+
+    def test_linux_release_files_never_share_a_name_with_windows(self):
+        releases, dist = bundle.RELEASES, bundle.DIST
+        releases.mkdir(parents=True)
+        full, delta = "NaztiRS.Downbender-1.10.0-linux-full.nupkg", "NaztiRS.Downbender-1.10.0-linux-delta.nupkg"
+        for name in [full, delta, "NaztiRS.Downbender.AppImage"]:
+            (releases / name).write_bytes(name.encode())
+        (releases / "assets.linux.json").write_text(json.dumps([
+            {"RelativeFileName": full, "Type": "Full"}, {"RelativeFileName": delta, "Type": "Delta"},
+            {"RelativeFileName": "NaztiRS.Downbender.AppImage", "Type": "Portable"}]))
+        (releases / "releases.linux.json").write_text(json.dumps({"Assets": [
+            {"Version": "1.10.0", "Type": "Full", "FileName": full},
+            {"Version": "1.10.0", "Type": "Delta", "FileName": delta}]}))
+        source = Path(self.temp.name) / "source.tar.gz"
+        source.write_bytes(b"source")
+        saved = bundle.fetch
+        bundle.fetch = lambda pin, *args, **kwargs: source
+        try:
+            bundle.collect("linux")
+        finally:
+            bundle.fetch = saved
+        published = {p.name for p in dist.iterdir()}
+        self.assertEqual(published, {"Downbender-linux-x64.AppImage", full, delta, "releases.linux.json",
+                                     bundle.LINUX.ffmpeg_source.name})
+        windows = {"Downbender-win-Setup.exe", "Downbender-win-Portable.zip", "NaztiRS.Downbender-1.10.0-full.nupkg",
+                   "NaztiRS.Downbender-1.10.0-delta.nupkg", "releases.win.json", bundle.FFMPEG_SOURCE.name}
+        self.assertFalse(published & windows)
+        feed = json.loads((dist / "releases.linux.json").read_text(encoding="utf-8"))
+        self.assertTrue(all((dist / entry["FileName"]).is_file() for entry in feed["Assets"]))
+
+    def test_linux_extension_folder_gets_linux_instructions(self):
+        target = Path(self.temp.name) / "ChromeExtension"
+        bundle.extension(target=target)
+        readme = (target / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Load unpacked", readme)
+        self.assertIn("Ctrl+L", readme)
+        self.assertNotIn("Windows", readme)
+        self.assertNotIn("AppData", readme)
+
+    def test_linux_ffmpeg_source_notice_names_the_linux_build(self):
+        notice = bundle.ffmpeg_source_notice()
+        self.assertIn(bundle.LINUX.ffmpeg_source.name, notice)
+        self.assertIn(bundle.LINUX.ffmpeg_source.sha256, notice)
+        self.assertIn("tools/ffmpeg", notice)
+        self.assertNotIn(".exe", notice)
         self.assertIn("Written offer", notice)
 
 

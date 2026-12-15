@@ -278,7 +278,7 @@ public sealed class MediaClient
     private string Binary(string name) => Path.Combine(tools, Executable(name));
 
     /// <summary>
-    /// The bundled yt-dlp. scripts/bundle-windows.py unpacks yt-dlp's directory build straight into
+    /// The bundled yt-dlp. scripts/bundle-desktop.py unpacks yt-dlp's directory build straight into
     /// tools (tools\yt-dlp.exe beside tools\_internal), so the path is the same as the single-file
     /// build's and either works.
     /// </summary>

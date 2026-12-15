@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/windows/cache
-          key: windows-tools-${{ hashFiles('scripts/bundle-windows.py') }}
+          key: windows-tools-${{ hashFiles('scripts/bundle-desktop.py') }}
       - name: Test the packaging script
         run: python -m unittest discover -s scripts -p "*_test.py"
       - name: Test the app
@@ -32,7 +32,7 @@ jobs:
       - name: Build the installer and portable ZIP
         # Test builds use their own Velopack channel and version, so a copy installed for
         # testing never replaces itself with a published release.
-        run: python scripts/bundle-windows.py --prerelease "ci.${{ github.run_number }}" --channel ci
+        run: python scripts/bundle-desktop.py --prerelease "ci.${{ github.run_number }}" --channel ci
       - name: Install with Setup.exe, test the installed app, uninstall
         shell: pwsh
         run: |

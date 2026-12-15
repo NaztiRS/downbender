@@ -71,7 +71,7 @@ internal static partial class Tests
     private static MediaClient MediaOf(MainWindow window) =>
         (MediaClient)typeof(MainWindow).GetField("media", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
 
-    // The layout scripts/bundle-windows.py builds: yt-dlp's directory build unpacked into tools.
+    // The layout scripts/bundle-desktop.py builds: yt-dlp's directory build unpacked into tools.
     private static void TestToolsLayout()
     {
         string tools = Path.Combine(Root, "layout", "tools"), exe = OperatingSystem.IsWindows() ? ".exe" : "";

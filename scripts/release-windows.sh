@@ -70,7 +70,7 @@ build() {
   python3 -m unittest discover -s scripts -p "*_test.py"
   dotnet run --project WindowsLinux/Downbender.Tests -c Release
   # The previous release's full package lets vpk add a delta, so updates download only changes.
-  python3 scripts/bundle-windows.py --previous-from-github
+  python3 scripts/bundle-desktop.py --previous-from-github
 }
 
 upload() {

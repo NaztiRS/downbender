@@ -52,7 +52,7 @@ public partial class MainWindow : Window, IQueueSurface
     private bool checkingApp;
     private bool updatingEngine;
 
-    /// <summary>Folder of the bundled yt-dlp, FFmpeg, FFprobe and Deno (see scripts/bundle-windows.py).</summary>
+    /// <summary>Folder of the bundled yt-dlp, FFmpeg, FFprobe and Deno (see scripts/bundle-desktop.py).</summary>
     internal static string Tools => Path.Combine(AppContext.BaseDirectory, "tools");
 
     // True while the current review started from the browser, so its dialogs come to the front.
