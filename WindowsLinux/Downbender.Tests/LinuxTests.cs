@@ -12,7 +12,52 @@ internal static partial class Tests
         TestLinuxFileManager();
         TestDesktopEntry();
         TestExtensionCopy();
+        TestLinuxBrowserFolders();
         await Task.CompletedTask;
+    }
+
+    private static void TestLinuxBrowserFolders()
+    {
+        string config = Path.Combine(Root, "xdg-config"), manifest = Path.Combine(Root, "linux-bridge", "com.naztirs.downbender.json");
+        var registry = new LinuxHostFolders(config);
+        string chromeKey = Path.Combine(config, "google-chrome", "NativeMessagingHosts", "com.naztirs.downbender.json");
+        const string launcher = "/home/a/D.AppImage", moved = "/home/a/Moved.AppImage";
+        string? ManifestPath() =>
+            System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest)).RootElement.GetProperty("path").GetString();
+
+        Check(registry.Keys(ExtensionBrowser.Brave).SequenceEqual([
+                Path.Combine(config, "BraveSoftware", "Brave-Browser", "NativeMessagingHosts", "com.naztirs.downbender.json")])
+              && registry.Fallbacks(ExtensionBrowser.Edge).Length == 0, "Look where each Linux browser reads its native hosts");
+
+        BrowserBridge.Connect(ExtensionBrowser.Chrome, registry, manifest, launcher);
+        Check(File.ResolveLinkTarget(chromeKey, returnFinalTarget: false)?.FullName == manifest && ManifestPath() == launcher,
+            "Link Chrome's native host folder to Downbender's manifest");
+        Check(BrowserBridge.IsConnected(ExtensionBrowser.Chrome, registry, manifest)
+              && BrowserBridge.Status(ExtensionBrowser.Chrome, registry, manifest) == ExtensionStatus.Waiting,
+            "Wait for the extension once Chrome is set up on Linux");
+        BrowserBridge.Connect(ExtensionBrowser.Brave, registry, manifest, launcher);
+        Check(BrowserBridge.ConnectedThrough(ExtensionBrowser.Chromium, registry, manifest) == null
+              && !BrowserBridge.IsConnected(ExtensionBrowser.Chromium, registry, manifest),
+            "Never count Brave's registration for Chromium on Linux");
+
+        Check(BrowserBridge.Registration(manifest, moved) == BridgeRegistration.Moved, "Notice that the AppImage moved");
+        BrowserBridge.Register(true, registry, manifest, moved);
+        Check(BrowserBridge.Registration(manifest, moved) == BridgeRegistration.Current && ManifestPath() == moved,
+            "Point the browsers at the AppImage where it is now");
+
+        BrowserBridge.Disconnect(ExtensionBrowser.Chrome, registry, manifest);
+        BrowserBridge.Disconnect(ExtensionBrowser.Brave, registry, manifest);
+        Check(new FileInfo(chromeKey) is { Exists: false, LinkTarget: null } && !File.Exists(manifest),
+            "Remove the links and the manifest with the last browser");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(chromeKey)!);
+        File.WriteAllText(chromeKey, "{}");
+        Check(!BrowserBridge.IsConnected(ExtensionBrowser.Chrome, registry, manifest), "Ignore another program's file at Chrome's key");
+        BrowserBridge.Connect(ExtensionBrowser.Chrome, registry, manifest, launcher);
+        Check(File.ResolveLinkTarget(chromeKey, false)?.FullName == manifest, "Replace that file with Downbender's link");
+
+        Check(BrowserBridge.HostCallOf(["Downbender", BrowserBridge.Origin], Env(("APPIMAGE", launcher)))?.Program == launcher,
+            "Note the AppImage, not its mount, when a browser starts the helper");
     }
 
     private static void TestExtensionCopy()

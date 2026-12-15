@@ -23,15 +23,19 @@ public enum ExtensionBrowser { Chrome, Brave, Edge, Chromium }
 /// A Chromium browser that can run Downbender Companion. <see cref="Keys"/> are the folders under
 /// HKCU\Software whose NativeMessagingHosts key the browser reads, the first being the one it
 /// checks first; <see cref="Program"/> is its executable below Program Files or %LOCALAPPDATA%.
+/// On Linux it reads <see cref="LinuxFolder"/> below ~/.config, and runs as one of
+/// <see cref="LinuxCommands"/>.
 /// </summary>
-public sealed record ExtensionBrowserInfo(ExtensionBrowser Id, string Name, string ExtensionsPage, string[] Keys, string Program);
+public sealed record ExtensionBrowserInfo(ExtensionBrowser Id, string Name, string ExtensionsPage, string[] Keys, string Program,
+    string LinuxFolder, string[] LinuxCommands);
 
 // Chrome, Brave, Edge and Chromium start a short-lived native host for each sendNativeMessage.
 // Only the running desktop window may accept a URL, using the usual review flow.
 public static class BrowserBridge
 {
     public const string Origin = "chrome-extension://bfcndjoodnplbimoicmombomihhbjedm/";
-    private const string Name = "com.naztirs.downbender";
+    internal const string HostName = "com.naztirs.downbender";
+    private const string Name = HostName;
     private static readonly string Manifest = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Downbender", Name + ".json");
     internal static readonly string PipeName = "Downbender-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Manifest)))[..16];
@@ -45,11 +49,14 @@ public static class BrowserBridge
     /// </summary>
     public static IReadOnlyList<ExtensionBrowserInfo> Supported { get; } =
     [
-        new(ExtensionBrowser.Chrome, "Google Chrome", "chrome://extensions/", [@"Google\Chrome"], @"Google\Chrome\Application\chrome.exe"),
+        new(ExtensionBrowser.Chrome, "Google Chrome", "chrome://extensions/", [@"Google\Chrome"], @"Google\Chrome\Application\chrome.exe",
+            "google-chrome", ["google-chrome-stable", "google-chrome"]),
         new(ExtensionBrowser.Brave, "Brave", "brave://extensions/", ["Chromium", @"BraveSoftware\Brave-Browser"],
-            @"BraveSoftware\Brave-Browser\Application\brave.exe"),
-        new(ExtensionBrowser.Edge, "Microsoft Edge", "edge://extensions/", [@"Microsoft\Edge"], @"Microsoft\Edge\Application\msedge.exe"),
-        new(ExtensionBrowser.Chromium, "Chromium", "chrome://extensions/", ["Chromium"], @"Chromium\Application\chrome.exe"),
+            @"BraveSoftware\Brave-Browser\Application\brave.exe", "BraveSoftware/Brave-Browser", ["brave-browser", "brave"]),
+        new(ExtensionBrowser.Edge, "Microsoft Edge", "edge://extensions/", [@"Microsoft\Edge"], @"Microsoft\Edge\Application\msedge.exe",
+            "microsoft-edge", ["microsoft-edge-stable", "microsoft-edge"]),
+        new(ExtensionBrowser.Chromium, "Chromium", "chrome://extensions/", ["Chromium"], @"Chromium\Application\chrome.exe",
+            "chromium", ["chromium", "chromium-browser"]),
     ];
 
     // The browsers an older Downbender connected together with one button.
@@ -59,14 +66,12 @@ public static class BrowserBridge
 
     internal static string Key(string folder) => $@"Software\{folder}\NativeMessagingHosts\{Name}";
 
-    [SupportedOSPlatform("windows")]
     public static bool Enabled() => Registration() == BridgeRegistration.Current;
 
     // Moved means the helper was connected from another copy of Downbender, for example an
     // older folder or a different extracted ZIP. The pipe name only depends on the manifest
     // location, so the running copy can take over by registering itself again.
-    [SupportedOSPlatform("windows")]
-    public static BridgeRegistration Registration() => Registration(Manifest, Environment.ProcessPath);
+    public static BridgeRegistration Registration() => Registration(Manifest, Desktop.Launcher());
 
     internal static BridgeRegistration Registration(string manifest, string? executable)
     {
@@ -76,7 +81,6 @@ public static class BrowserBridge
             ? BridgeRegistration.Current : BridgeRegistration.Moved;
     }
 
-    [SupportedOSPlatform("windows")]
     public static string? RegisteredPath() => RegisteredPath(Manifest);
 
     private static string? RegisteredPath(string manifest)
@@ -95,8 +99,7 @@ public static class BrowserBridge
     /// their registration; when none is, Chrome and Edge are connected, as the window's own
     /// "Connect Chrome and Edge?" button promises. Disabling disconnects every browser.
     /// </summary>
-    [SupportedOSPlatform("windows")]
-    public static void Register(bool enable) => Register(enable, new CurrentUserRegistry(), Manifest, Environment.ProcessPath);
+    public static void Register(bool enable) => Register(enable, HostRegistry.Current(), Manifest, Desktop.Launcher());
 
     internal static void Register(bool enable, IHostRegistry registry, string manifest, string? executable)
     {
@@ -114,14 +117,13 @@ public static class BrowserBridge
     /// True when <paramref name="browser"/> finds Downbender's manifest under its own key. That is
     /// only the registration: whether the extension uses it is <see cref="Status(ExtensionBrowser)"/>.
     /// </summary>
-    [SupportedOSPlatform("windows")]
-    public static bool IsConnected(ExtensionBrowser browser) => IsConnected(browser, new CurrentUserRegistry(), Manifest);
+    public static bool IsConnected(ExtensionBrowser browser) => IsConnected(browser, HostRegistry.Current(), Manifest);
 
     internal static bool IsConnected(ExtensionBrowser browser, IHostRegistry registry, string manifest) =>
-        File.Exists(manifest) && string.Equals(registry.Get(Key(Info(browser).Keys[0])), manifest, StringComparison.OrdinalIgnoreCase);
+        File.Exists(manifest) && string.Equals(registry.Get(registry.Keys(browser)[0]), manifest, StringComparison.OrdinalIgnoreCase);
 
-    // Where each browser looks when its own key is missing, in order (see Supported).
-    private static ExtensionBrowser[] Fallbacks(ExtensionBrowser browser) => browser switch
+    // Where each browser looks on Windows when its own key is missing, in order (see Supported).
+    internal static ExtensionBrowser[] WindowsFallbacks(ExtensionBrowser browser) => browser switch
     {
         ExtensionBrowser.Edge => [ExtensionBrowser.Chromium, ExtensionBrowser.Chrome],
         ExtensionBrowser.Brave or ExtensionBrowser.Chromium => [ExtensionBrowser.Chrome],
@@ -133,29 +135,27 @@ public static class BrowserBridge
     /// (Edge reaches Downbender through Chromium's or Chrome's key, Brave and Chromium through
     /// Chrome's), or null when it isn't connected that way.
     /// </summary>
-    [SupportedOSPlatform("windows")]
     public static ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser) =>
-        ConnectedThrough(browser, new CurrentUserRegistry(), Manifest);
+        ConnectedThrough(browser, HostRegistry.Current(), Manifest);
 
     internal static ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser, IHostRegistry registry, string manifest)
     {
         // A key of its own, even one pointing elsewhere, is the only one the browser reads.
-        if (!File.Exists(manifest) || registry.Get(Key(Info(browser).Keys[0])) != null) return null;
-        foreach (var other in Fallbacks(browser))
-            if (registry.Get(Key(Info(other).Keys[0])) is string value)
+        if (!File.Exists(manifest) || registry.Get(registry.Keys(browser)[0]) != null) return null;
+        foreach (var other in registry.Fallbacks(browser))
+            if (registry.Get(registry.Keys(other)[0]) is string value)
                 return string.Equals(value, manifest, StringComparison.OrdinalIgnoreCase) ? other : null;
         return null;
     }
 
     /// <summary>Registers this copy as the native host of <paramref name="browser"/>.</summary>
-    [SupportedOSPlatform("windows")]
-    public static void Connect(ExtensionBrowser browser) => Connect(browser, new CurrentUserRegistry(), Manifest, Environment.ProcessPath);
+    public static void Connect(ExtensionBrowser browser) => Connect(browser, HostRegistry.Current(), Manifest, Desktop.Launcher());
 
     internal static void Connect(ExtensionBrowser browser, IHostRegistry registry, string manifest, string? executable)
     {
         var before = Supported.Select(b => b.Id).Where(b => !IsRegistered(b, registry, manifest)).ToList();
         WriteManifest(manifest, executable);
-        foreach (string folder in Info(browser).Keys) registry.Set(Key(folder), manifest);
+        foreach (string key in registry.Keys(browser)) registry.Set(key, manifest);
         // Browsers set up from scratch, the ones that now reach Downbender through these keys
         // included, wait for the extension again whatever an earlier setup heard. A browser that was
         // registered already (this copy connecting it again) keeps what it heard.
@@ -167,13 +167,12 @@ public static class BrowserBridge
     /// Removes the keys of <paramref name="browser"/> that point at Downbender (Brave and Chromium
     /// share theirs). The manifest goes with the last connected browser.
     /// </summary>
-    [SupportedOSPlatform("windows")]
-    public static void Disconnect(ExtensionBrowser browser) => Disconnect(browser, new CurrentUserRegistry(), Manifest);
+    public static void Disconnect(ExtensionBrowser browser) => Disconnect(browser, HostRegistry.Current(), Manifest);
 
     internal static void Disconnect(ExtensionBrowser browser, IHostRegistry registry, string manifest)
     {
-        foreach (string folder in Info(browser).Keys)
-            if (string.Equals(registry.Get(Key(folder)), manifest, StringComparison.OrdinalIgnoreCase)) registry.Delete(Key(folder));
+        foreach (string key in registry.Keys(browser))
+            if (string.Equals(registry.Get(key), manifest, StringComparison.OrdinalIgnoreCase)) registry.Delete(key);
         bool left = Supported.Any(b => IsConnected(b.Id, registry, manifest));
         if (!left) File.Delete(manifest);
         // What the extension said in this browser, and in any other that no longer reaches
@@ -191,8 +190,7 @@ public static class BrowserBridge
     /// but Downbender Companion has not reached this copy from that browser since it was set up;
     /// Connected once it has (it says so on install, on every browser start and with each link).
     /// </summary>
-    [SupportedOSPlatform("windows")]
-    public static ExtensionStatus Status(ExtensionBrowser browser) => Status(browser, new CurrentUserRegistry(), Manifest);
+    public static ExtensionStatus Status(ExtensionBrowser browser) => Status(browser, HostRegistry.Current(), Manifest);
 
     internal static ExtensionStatus Status(ExtensionBrowser browser, IHostRegistry registry, string manifest) =>
         !IsRegistered(browser, registry, manifest) ? ExtensionStatus.NotSetUp
@@ -203,7 +201,6 @@ public static class BrowserBridge
     /// When the extension last reached this copy from a browser Downbender could not identify, if
     /// that was after <paramref name="browser"/> was set up; null otherwise.
     /// </summary>
-    [SupportedOSPlatform("windows")]
     public static DateTimeOffset? HeardUnidentified(ExtensionBrowser browser) => HeardUnidentified(browser, Manifest);
 
     internal static DateTimeOffset? HeardUnidentified(ExtensionBrowser browser, string manifest)
@@ -256,8 +253,7 @@ public static class BrowserBridge
     /// deleted copy), and with it every note of the extension. A registration that starts another
     /// existing copy stays; only the notes taken by programs that are going are forgotten.
     /// </summary>
-    [SupportedOSPlatform("windows")]
-    public static void Uninstall(string folder) => Uninstall(folder, new CurrentUserRegistry(), Manifest, Environment.ProcessPath, File.Exists);
+    public static void Uninstall(string folder) => Uninstall(folder, HostRegistry.Current(), Manifest, Desktop.Launcher(), File.Exists);
 
     /// <returns>True when the registration was removed.</returns>
     internal static bool Uninstall(string folder, IHostRegistry registry, string manifest, string? executable, Func<string, bool> exists)
@@ -413,9 +409,9 @@ public static class BrowserBridge
     /// What a host started by a browser notes: Chrome, Brave, Edge and Chromium start it with the
     /// extension's origin, then --parent-window, as its arguments. Null for any other process.
     /// </summary>
-    internal static HostCall? HostCallOf(string[] arguments) => arguments is [_, Origin, ..]
+    internal static HostCall? HostCallOf(string[] arguments, Func<string, string?>? env = null) => arguments is [_, Origin, ..]
         ? new(() => OperatingSystem.IsWindows() ? BrowserCaller.Identify(arguments, new WindowsProcessLookup()) : null,
-            Environment.ProcessPath, ExtensionSignals.Beside(Manifest))
+            Desktop.Launcher(env), ExtensionSignals.Beside(Manifest))
         : null;
 
     internal static async Task RunHostAsync(Stream input, Stream output, string? pipeName, HostCall? call)
@@ -517,12 +513,33 @@ public static class BrowserBridge
     }
 }
 
-/// <summary>The default values of registry keys below HKCU, so the browser keys can be tested anywhere.</summary>
+/// <summary>
+/// Where browsers find Downbender's native host: on Windows the default values of registry keys
+/// below HKCU (the defaults below), on Linux links in each browser's folder (LinuxHostFolders). Tests
+/// use their own.
+/// </summary>
 internal interface IHostRegistry
 {
     string? Get(string key);
     void Set(string key, string value);
     void Delete(string key);
+
+    /// <summary>The keys a browser's registration is written to, the one it reads first leading.</summary>
+    string[] Keys(ExtensionBrowser browser) => BrowserBridge.Info(browser).Keys.Select(BrowserBridge.Key).ToArray();
+
+    /// <summary>The browsers whose registration this one reads when it has none of its own.</summary>
+    ExtensionBrowser[] Fallbacks(ExtensionBrowser browser) => BrowserBridge.WindowsFallbacks(browser);
+}
+
+/// <summary>The registrations of the system Downbender runs on.</summary>
+internal static class HostRegistry
+{
+    public static IHostRegistry Current()
+    {
+        if (OperatingSystem.IsWindows()) return new CurrentUserRegistry();
+        if (OperatingSystem.IsLinux()) return new LinuxHostFolders(LinuxPaths.ConfigHome());
+        throw new PlatformNotSupportedException("Browser registrations exist on Windows and Linux only.");
+    }
 }
 
 [SupportedOSPlatform("windows")]
