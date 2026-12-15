@@ -23,6 +23,9 @@ chmod +x "$APP/Contents/MacOS/downbender-native-host"
 
 # GPL compliance travels inside the bundle, keeping the DMG window clean.
 cp LICENSE NOTICE "$APP/Contents/Resources/"
+# Spanish texts (Localization.swift), and the languages AppKit's own texts may use.
+cp Localization/es-macos.json Localization/es-desktop.json "$APP/Contents/Resources/"
+mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/es.lproj"
 cp -R ChromeExtension "$APP/Contents/Resources/ChromeExtension"
 # Safari's extension travels zipped so Launch Services never registers this ad hoc template;
 # Downbender extracts and signs a copy when the user installs it from Settings.
@@ -56,6 +59,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>$BIN_NAME</string>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleName</key><string>Downbender</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
   <key>CFBundleDisplayName</key><string>Downbender</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>

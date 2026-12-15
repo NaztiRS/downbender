@@ -8,6 +8,13 @@ struct SettingsView: View {
     @State private var browserInventory = BrowserInventory(installed: [])
     @State private var selectedBrowser: BrowserKind?
     @State private var installingBrowser: BrowserKind?
+    @AppStorage(Localization.preferenceKey) private var language = Localization.systemCode
+
+    // The language in use was chosen at launch; another choice applies from the next one.
+    private var languagePending: Bool {
+        (Localization.resolve(language, systemLanguages: Localization.systemLanguages()) == Localization.spanishCode)
+            != Localization.isSpanish
+    }
 
     var body: some View {
         Form {
@@ -128,6 +135,29 @@ struct SettingsView: View {
 
                     FileNameSettings(model: model)
                         .commandRow()
+
+                    CommandRule()
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        // Each language in its own name, so it can be found whatever the language shown.
+                        Picker(selection: $language) {
+                            Text(L("System")).tag(Localization.systemCode)
+                            Text(verbatim: "English").tag(Localization.englishCode)
+                            Text(verbatim: "Español").tag(Localization.spanishCode)
+                        } label: {
+                            Label(L("Language"), systemImage: "globe")
+                        }
+                        if languagePending {
+                            HStack(spacing: 10) {
+                                Text(L("Downbender uses the new language from its next start."))
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.muted)
+                                Spacer()
+                                Button(L("Restart now")) { requestRelaunch() }
+                            }
+                        }
+                    }
+                    .commandRow()
                 }
                 .commandPanel()
             } header: {

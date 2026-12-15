@@ -238,10 +238,24 @@ struct DownbenderApp: App {
     @State private var pendingExternalRequests: [BrowserDeepLinkRequest] = []
 
     init() {
+        Self.applyLanguage()
         DispatchQueue.main.async {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    /// English or Spanish for this run (Localization), before any view. AppKit's own texts (menus,
+    /// panels) follow AppleLanguages, which the choice sets for the next launches; "system" removes
+    /// it so the system's languages apply again.
+    private static func applyLanguage(defaults: UserDefaults = .standard) {
+        let preference = defaults.string(forKey: Localization.preferenceKey)
+        if let preference, preference == Localization.englishCode || preference == Localization.spanishCode {
+            defaults.set([preference], forKey: "AppleLanguages")
+        } else {
+            defaults.removeObject(forKey: "AppleLanguages")
+        }
+        Localization.use(preference)
     }
 
     var body: some Scene {
