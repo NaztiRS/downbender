@@ -14,8 +14,8 @@
 # Running the app needs Windows: the CI job builds the same commit there, installs it with
 # Setup.exe, starts it and runs the real yt-dlp/FFmpeg checks. That validates the same commit
 # and the same .NET SDK (global.json), not the same bytes: the files published here are built
-# on this machine and nobody runs them before the release. `build` refuses a commit whose CI run
-# failed, warns when it has not finished, and refuses an SDK other than the one CI uses.
+# on this machine and nobody runs them before the release. `build` refuses a commit whose windows
+# CI job failed, warns when it has not finished, and refuses an SDK other than the one CI uses.
 #
 # To test a release candidate on Windows before releasing, push it to a branch (not main: GitHub
 # Pages would publish the website, whose Windows buttons need the release) and run the CI
@@ -24,49 +24,14 @@
 # Requires the .NET 10 SDK named in global.json, Python 3.11+ and an authenticated gh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/release-common.sh
 
 DIST=.build/windows/dist
 PACK_ID=NaztiRS.Downbender
 
-check_ci() {
-  local commit result
-  commit=$(git rev-parse HEAD)
-  result=$(gh run list --workflow ci.yml --commit "$commit" --limit 1 \
-    --json status,conclusion --jq '.[0] // empty | "\(.status) \(.conclusion)"' 2>/dev/null || true)
-  case "$result" in
-    "completed success") ;;
-    "completed "*)
-      echo "error: CI failed for $commit; fix the Windows job before releasing" >&2
-      exit 1
-      ;;
-    *)
-      echo "warning: CI has not finished for $commit (${result:-no run yet}), so this build has" \
-        "not been started on Windows yet. Run the CI workflow on a branch with this commit" \
-        "first, or watch the Windows job after the release pushes main." >&2
-      ;;
-  esac
-}
-
-# The app is self-contained: the .NET runtime users get comes from this machine's SDK. Build
-# releases with exactly the SDK in global.json, the one CI installs and tests with.
-check_sdk() {
-  local pinned installed
-  pinned=$(python3 -c 'import json; print(json.load(open("global.json"))["sdk"]["version"])')
-  installed=$(dotnet --version)
-  if [ "$installed" != "$pinned" ]; then
-    echo "error: this machine builds with .NET SDK $installed, but CI tests with $pinned" \
-      "(global.json). Install $pinned, or update global.json and let CI test that SDK first." >&2
-    exit 1
-  fi
-}
-
 build() {
-  if ! command -v dotnet > /dev/null; then
-    echo "error: the .NET 10 SDK is missing (https://dotnet.microsoft.com/download)" >&2
-    exit 1
-  fi
   check_sdk
-  check_ci
+  check_ci windows
   python3 -m unittest discover -s scripts -p "*_test.py"
   dotnet run --project WindowsLinux/Downbender.Tests -c Release
   # The previous release's full package lets vpk add a delta, so updates download only changes.
@@ -87,18 +52,6 @@ upload() {
     "$DIST"/ffmpeg-*.tar.xz "$DIST/releases.win.json"; do
     upload_file "$tag" "$file"
   done
-}
-
-upload_file() {
-  local attempt
-  for attempt in 1 2 3; do
-    gh release upload "$1" "$2" --clobber && return 0
-    echo "warning: uploading $(basename "$2") failed (attempt $attempt of 3)" >&2
-    [ "$attempt" -lt 3 ] && sleep $((attempt * 15))
-  done
-  echo "error: could not upload $(basename "$2"); the release stays a draft." \
-    "Run '$0 upload $1' again when GitHub responds." >&2
-  return 1
 }
 
 case "${1:-}" in
