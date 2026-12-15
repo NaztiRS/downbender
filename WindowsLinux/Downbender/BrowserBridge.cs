@@ -316,8 +316,30 @@ public static class BrowserBridge
     {
         foreach (string dir in pathDirs.Where(d => d.Length > 0 && !IsInside(d, "/snap")))
         foreach (string command in browser.LinuxCommands)
-            if (Path.Combine(dir, command) is var path && exists(path)) return path;
+            if (Path.Combine(dir, command) is var path && exists(path) && !LeadsToSnap(path)) return path;
         return null;
+    }
+
+    /// <summary>
+    /// True for a program that only starts a Snap: a link into /snap, or a short script naming it,
+    /// like Ubuntu's chromium-browser package, which installs the Chromium Snap behind /usr/bin.
+    /// </summary>
+    internal static bool LeadsToSnap(string path)
+    {
+        try
+        {
+            var program = new FileInfo(path);
+            if (program.LinkTarget != null && program.ResolveLinkTarget(returnFinalTarget: true) is { } target
+                && IsInside(target.FullName, "/snap"))
+                return true;
+            if (program.Length is > 0 and < 64 * 1024)
+            {
+                string text = File.ReadAllText(path);
+                return text.StartsWith("#!", StringComparison.Ordinal) && text.Contains("/snap/", StringComparison.Ordinal);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return false;
     }
 
     // The executables of HKLM/HKCU\SOFTWARE\Clients\StartMenuInternet\*\shell\open\command.

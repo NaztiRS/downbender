@@ -340,6 +340,18 @@ internal static partial class Tests
               == "/usr/bin/google-chrome-stable", "Find Chrome on the PATH");
         Check(BrowserBridge.LocateLinux(BrowserBridge.Info(ExtensionBrowser.Chromium), ["/snap/bin"], _ => true) == null,
             "Pass over Snap browsers, which cannot start Downbender");
+
+        // Ubuntu's chromium-browser package installs a script that starts the Chromium Snap.
+        string folder = Path.Combine(Root, "snap-wrappers");
+        Directory.CreateDirectory(folder);
+        string wrapper = Path.Combine(folder, "chromium-browser"), link = Path.Combine(folder, "chromium"), real = Path.Combine(folder, "chrome");
+        File.WriteAllText(wrapper, "#!/bin/sh\nexec /snap/bin/chromium \"$@\"\n");
+        File.CreateSymbolicLink(link, "/snap/bin/chromium");
+        File.WriteAllBytes(real, [0x7F, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1]);
+        Check(BrowserBridge.LeadsToSnap(wrapper) && BrowserBridge.LeadsToSnap(link) && !BrowserBridge.LeadsToSnap(real),
+            "Recognise a program that only starts a Snap");
+        Check(BrowserBridge.LocateLinux(BrowserBridge.Info(ExtensionBrowser.Chromium), [folder], File.Exists) == null,
+            "Pass over Ubuntu's chromium-browser, which starts the Snap");
     }
 
     private static void TestDesktopEntry()
