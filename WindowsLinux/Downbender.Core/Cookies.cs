@@ -1,12 +1,5 @@
 namespace Downbender.Core;
 
-/// <summary>The system whose browsers are listed: Windows, or Linux.</summary>
-public enum CookiePlatform
-{
-    Windows,
-    Linux
-}
-
 /// <summary>How well yt-dlp can read a browser's cookies on Windows.</summary>
 public enum CookieSupport
 {
@@ -84,33 +77,30 @@ public static class Cookies
     // Chromium's through the desktop's keyring.
     private static readonly CookieBrowser[] Linux = Windows.Select(b => b with { Support = CookieSupport.Works }).ToArray();
 
-    /// <summary>The system Downbender runs on; macOS (development and tests) lists Windows' browsers.</summary>
-    public static CookiePlatform Current => OperatingSystem.IsLinux() ? CookiePlatform.Linux : CookiePlatform.Windows;
-
     /// <summary>The browsers of the system Downbender runs on.</summary>
-    public static IReadOnlyList<CookieBrowser> All => For(Current);
+    public static IReadOnlyList<CookieBrowser> All => For(DesktopSystems.Current);
 
-    public static IReadOnlyList<CookieBrowser> For(CookiePlatform platform) => platform == CookiePlatform.Linux ? Linux : Windows;
+    public static IReadOnlyList<CookieBrowser> For(DesktopSystem platform) => platform == DesktopSystem.Linux ? Linux : Windows;
 
     // Firefox from the Microsoft Store keeps its profiles inside its package (yt-dlp looks there too).
     private const string StoreFirefox = @"Packages\Mozilla.Firefox_n80bbvh6b1yt2\LocalCache\Roaming\Mozilla\Firefox\Profiles";
 
     /// <summary>The browser with this yt-dlp name (case-insensitive), or null.</summary>
-    public static CookieBrowser? Find(string? id, CookiePlatform? platform = null) =>
-        id is null ? null : For(platform ?? Current).FirstOrDefault(b => string.Equals(b.Id, id.Trim(), StringComparison.OrdinalIgnoreCase));
+    public static CookieBrowser? Find(string? id, DesktopSystem? platform = null) =>
+        id is null ? null : For(platform ?? DesktopSystems.Current).FirstOrDefault(b => string.Equals(b.Id, id.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The browsers whose profile folder exists, as macOS lists only installed browsers. A folder
     /// can be checked with <paramref name="exists"/> (tests); on macOS (development) every browser
     /// is listed, since the folders differ. Linux folders are below <paramref name="home"/>.
     /// </summary>
-    public static IReadOnlyList<CookieBrowser> Installed(Func<string, bool>? exists = null, CookiePlatform? platform = null,
+    public static IReadOnlyList<CookieBrowser> Installed(Func<string, bool>? exists = null, DesktopSystem? platform = null,
         string? home = null)
     {
-        var system = platform ?? Current;
+        var system = platform ?? DesktopSystems.Current;
         if (exists == null && !OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return For(system);
         exists ??= Directory.Exists;
-        if (system == CookiePlatform.Linux)
+        if (system == DesktopSystem.Linux)
         {
             home ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             return Linux.Where(b => b.LinuxFolders.Any(folder => exists(Path.Combine(home, folder)))).ToList();
@@ -129,9 +119,9 @@ public static class Cookies
     /// A hint for a failure to read browser cookies (see <see cref="ErrorHints.For"/>), or null when
     /// the error is not about cookies.
     /// </summary>
-    public static ErrorHint? DescribeFailure(string errorText, CookiePlatform? platform = null)
+    public static ErrorHint? DescribeFailure(string errorText, DesktopSystem? platform = null)
     {
-        bool linux = (platform ?? Current) == CookiePlatform.Linux;
+        bool linux = (platform ?? DesktopSystems.Current) == DesktopSystem.Linux;
         string lower = errorText.ToLowerInvariant();
         if (lower.Contains("could not copy chrome cookie database") || lower.Contains("issues/7271")
             || lower.Contains("cookie") && (lower.Contains("database is locked") || lower.Contains("permission denied")

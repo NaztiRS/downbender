@@ -27,14 +27,15 @@ public static class ErrorHints
     public const string ChooseFolder = "choose-folder";
     public const string Retry = "retry";
 
-    public static ErrorHint? For(string? errorText)
+    public static ErrorHint? For(string? errorText, DesktopSystem? system = null)
     {
         if (string.IsNullOrWhiteSpace(errorText)) return null;
+        bool linux = (system ?? DesktopSystems.Current) == DesktopSystem.Linux;
         string lower = errorText.ToLowerInvariant();
 
         // Reading cookies failed: these must come before the sign-in check, because yt-dlp's
         // messages about cookies also mention --cookies-from-browser.
-        if (Cookies.DescribeFailure(errorText) is { } cookies) return cookies;
+        if (Cookies.DescribeFailure(errorText, system) is { } cookies) return cookies;
 
         // YouTube's anti-bot gate and other sign-in walls: the fix is a browser's cookies.
         if (lower.Contains("not a bot") || lower.Contains("sign in to confirm") || lower.Contains("cookies-from-browser")
@@ -60,13 +61,17 @@ public static class ErrorHints
         if (lower.Contains("path is too long") || lower.Contains("file name too long") || lower.Contains("filename too long")
             || lower.Contains("winerror 206"))
             return new("The folder's path is too long",
-                "Windows can't create a file this deep. Choose a folder with a shorter path, or a shorter name format in Settings.",
+                linux
+                    ? "The file's name or folder path is too long for this drive. Choose a folder with a shorter path, or a shorter name format in Settings."
+                    : "Windows can't create a file this deep. Choose a folder with a shorter path, or a shorter name format in Settings.",
                 "Choose folder…", ChooseFolder);
 
         if (lower.Contains("permission denied") || lower.Contains("access is denied") || lower.Contains("winerror 5]")
             || lower.Contains("unauthorizedaccess") || lower.Contains("read-only file system"))
             return new("Downbender can't write to this folder",
-                "Windows refused access to the download folder (Controlled folder access or the folder's permissions can do this). Choose another folder, then try again.",
+                linux
+                    ? "The system refused access to the download folder (the folder's permissions or a read-only drive can do this). Choose another folder, then try again."
+                    : "Windows refused access to the download folder (Controlled folder access or the folder's permissions can do this). Choose another folder, then try again.",
                 "Choose folder…", ChooseFolder);
 
         if (lower.Contains("http error 429") || lower.Contains("too many requests"))

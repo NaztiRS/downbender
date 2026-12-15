@@ -193,15 +193,15 @@ internal static partial class Tests
 
     private static void TestCookiesAndHints()
     {
-        Check(Cookies.For(CookiePlatform.Windows).Select(b => b.Id).SequenceEqual(["firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium"])
-            && Cookies.For(CookiePlatform.Windows)[0].Support == CookieSupport.Works && Cookies.Find("CHROME", CookiePlatform.Windows)!.Support == CookieSupport.Blocked
-            && Cookies.Find("safari", CookiePlatform.Windows) == null, "List the Windows cookie browsers, Firefox first and no Safari");
-        Check(Cookies.Find("firefox", CookiePlatform.Windows)!.Warning == null && Cookies.Find("chrome", CookiePlatform.Windows)!.Warning!.Contains("app-bound encryption")
-            && Cookies.Find("edge", CookiePlatform.Windows)!.Warning!.Contains("Close Microsoft Edge completely")
-            && Cookies.Find("vivaldi", CookiePlatform.Windows)!.Warning!.StartsWith("Close Vivaldi completely"), "Warn about each browser that needs care");
+        Check(Cookies.For(DesktopSystem.Windows).Select(b => b.Id).SequenceEqual(["firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium"])
+            && Cookies.For(DesktopSystem.Windows)[0].Support == CookieSupport.Works && Cookies.Find("CHROME", DesktopSystem.Windows)!.Support == CookieSupport.Blocked
+            && Cookies.Find("safari", DesktopSystem.Windows) == null, "List the Windows cookie browsers, Firefox first and no Safari");
+        Check(Cookies.Find("firefox", DesktopSystem.Windows)!.Warning == null && Cookies.Find("chrome", DesktopSystem.Windows)!.Warning!.Contains("app-bound encryption")
+            && Cookies.Find("edge", DesktopSystem.Windows)!.Warning!.Contains("Close Microsoft Edge completely")
+            && Cookies.Find("vivaldi", DesktopSystem.Windows)!.Warning!.StartsWith("Close Vivaldi completely"), "Warn about each browser that needs care");
         Check(Cookies.Arguments("firefox").SequenceEqual(["--cookies-from-browser", "firefox"]) && Cookies.Arguments(null).Length == 0
             && Cookies.Arguments("netscape").Length == 0, "Pass only known browsers to yt-dlp");
-        var installed = Cookies.Installed(path => path.Contains("Mozilla") || path.Contains(@"Microsoft\Edge"), CookiePlatform.Windows);
+        var installed = Cookies.Installed(path => path.Contains("Mozilla") || path.Contains(@"Microsoft\Edge"), DesktopSystem.Windows);
         Check(installed.Select(b => b.Id).SequenceEqual(["firefox", "edge"]), "Offer only browsers with a profile folder");
 
         Check(ErrorHints.For("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser") is

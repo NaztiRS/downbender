@@ -90,6 +90,14 @@ public partial class SettingsWindow : Window
     /// <summary>For the designer and the XAML loader only.</summary>
     public SettingsWindow() : this(new Preferences(), new Session(), null, null) { }
 
+    internal static string TrayNoteFor(DesktopSystem system) => system == DesktopSystem.Linux
+        ? "Closing the window keeps downloads going from the tray."
+        : "Closing the window keeps downloads going from the notification area.";
+
+    internal static string CookiesNoteFor(DesktopSystem system) =>
+        "Downbender lets yt-dlp read cookies from the selected browser. "
+        + (system == DesktopSystem.Linux ? "Firefox works best." : "Firefox works best on Windows.");
+
     /// <param name="preferences">Saved after every change (Preferences.Save).</param>
     /// <param name="session">The queue's session: its Parallelism and Folder are edited here.</param>
     /// <param name="engine">The yt-dlp engines; null outside Windows, where only the bundled engine exists.</param>
@@ -101,6 +109,8 @@ public partial class SettingsWindow : Window
         this.engine = engine;
         this.app = app;
         InitializeComponent();
+        TrayNote.Text = TrayNoteFor(DesktopSystems.Current);
+        CookiesNote.Text = CookiesNoteFor(DesktopSystems.Current);
 
         VersionText.Text = "V" + (app?.CurrentVersion ?? MainWindow.AppVersion);
         Quality.ItemsSource = Preferences.QualityChoices.Select(Preferences.QualityLabel).ToList();

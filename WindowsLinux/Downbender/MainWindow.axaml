@@ -8,7 +8,7 @@
   <!-- The macOS main window (RootView, URLBar, QueueList, QueueRow): sizes are the macOS points scaled
        for Segoe UI and Consolas, which draw smaller than SF Pro and SF Mono at the same size. -->
   <Window.Resources>
-    <FontFamily x:Key="LightMono">Cascadia Mono, Consolas, Menlo, monospace</FontFamily>
+    <FontFamily x:Key="LightMono">Cascadia Mono, Consolas, Ubuntu Mono, DejaVu Sans Mono, Menlo, monospace</FontFamily>
     <SolidColorBrush x:Key="Secondary">#D4D4D4</SolidColorBrush>
     <SolidColorBrush x:Key="Tertiary">#8E8E8E</SolidColorBrush>
   </Window.Resources>

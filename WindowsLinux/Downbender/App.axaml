@@ -15,7 +15,7 @@
     <SolidColorBrush x:Key="Success">#67D391</SolidColorBrush>
     <SolidColorBrush x:Key="Warning">#F1BA62</SolidColorBrush>
     <SolidColorBrush x:Key="Danger">#FF6B6B</SolidColorBrush>
-    <FontFamily x:Key="Mono">Consolas, Menlo, monospace</FontFamily>
+    <FontFamily x:Key="Mono">Consolas, Ubuntu Mono, DejaVu Sans Mono, Menlo, monospace</FontFamily>
     <Color x:Key="SystemAccentColor">#66D9FF</Color>
   </Application.Resources>
   <Application.Styles>

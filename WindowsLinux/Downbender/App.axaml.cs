@@ -121,8 +121,11 @@ public partial class App : Application
         {
             string? notice;
             (session, notice) = OpenQueue(path);
-            // yt-dlp updates are Windows builds. Elsewhere (development) the bundled copy is used as is.
-            var engine = OperatingSystem.IsWindows() ? new EngineUpdater(MediaClient.BundledYtDlp(MainWindow.Tools)) : null;
+            // yt-dlp updates are Windows and Linux builds. Elsewhere (development) the bundled copy is used as is.
+            var engine = Desktop.Integrated
+                ? new EngineUpdater(MediaClient.BundledYtDlp(MainWindow.Tools),
+                    platform: DesktopSystems.Current)
+                : null;
             var app = Instance!;
             app.Preferences = Preferences.Load(Preferences.DefaultPath);
             window = new MainWindow(session, path, notice, new AppUpdater(), engine, app.Preferences) { Live = true };

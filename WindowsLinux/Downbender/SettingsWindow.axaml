@@ -199,7 +199,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <StackPanel Spacing="2">
               <TextBlock Classes="title" Text="Keep running when closed"/>
-              <TextBlock Classes="note" Text="Closing the window keeps downloads going from the notification area."/>
+              <TextBlock Classes="note" x:Name="TrayNote" Text="Closing the window keeps downloads going from the notification area."/>
             </StackPanel>
             <ToggleSwitch Grid.Column="1" x:Name="CloseToTray" AutomationProperties.Name="Keep running when closed"/>
           </Grid>
@@ -220,7 +220,7 @@
             <ComboBox Grid.Column="1" x:Name="CookiesBrowser" HorizontalAlignment="Stretch"
                       AutomationProperties.Name="Browser cookies"/>
           </Grid>
-          <TextBlock Classes="note" Text="Downbender lets yt-dlp read cookies from the selected browser. Firefox works best on Windows."/>
+          <TextBlock Classes="note" x:Name="CookiesNote" Text="Downbender lets yt-dlp read cookies from the selected browser. Firefox works best on Windows."/>
           <TextBlock Classes="warning" x:Name="CookiesWarning" IsVisible="False"/>
         </StackPanel>
       </Border>

@@ -38,6 +38,7 @@ public sealed class EngineUpdateException(string message) : Exception(message);
 /// </summary>
 public sealed class EngineUpdater
 {
+    /// <summary>The Windows build's program; <see cref="ExecutableFor"/> names each system's.</summary>
     public const string ExecutableName = "yt-dlp.exe";
     public const string ReleaseApi = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
     public const string DownloadBase = "https://github.com/yt-dlp/yt-dlp/releases/download/";
@@ -63,6 +64,8 @@ public sealed class EngineUpdater
     private readonly Func<string, CancellationToken, Task<string>> readVersion;
     private readonly TimeProvider clock;
     private readonly Architecture architecture;
+    private readonly DesktopSystem platform;
+    private readonly string executableName;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Lock sync = new();
     private EngineState state;
@@ -73,10 +76,11 @@ public sealed class EngineUpdater
     /// <param name="http">Injected for tests; by default a shared client without a global timeout.</param>
     /// <param name="readVersion">Runs `yt-dlp --version`; injected for tests.</param>
     /// <param name="clock">Injected for tests to control the once-a-day schedule.</param>
-    /// <param name="architecture">Which Windows build to download; defaults to this process's architecture.</param>
+    /// <param name="architecture">Which build to download; defaults to this process's architecture.</param>
+    /// <param name="platform">Which system's build to download; Windows unless the app says otherwise.</param>
     public EngineUpdater(string bundledExecutable, string? root = null, HttpClient? http = null,
         Func<string, CancellationToken, Task<string>>? readVersion = null, TimeProvider? clock = null,
-        Architecture? architecture = null)
+        Architecture? architecture = null, DesktopSystem platform = DesktopSystem.Windows)
     {
         BundledExecutable = Path.GetFullPath(bundledExecutable);
         Root = Path.GetFullPath(root ?? DefaultRoot);
@@ -86,6 +90,8 @@ public sealed class EngineUpdater
         this.readVersion = readVersion ?? ((executable, token) => ReadVersionAsync(executable, VersionTimeout, token));
         this.clock = clock ?? TimeProvider.System;
         this.architecture = architecture ?? RuntimeInformation.ProcessArchitecture;
+        this.platform = platform;
+        executableName = ExecutableFor(platform);
         state = LoadState(statePath);
     }
 
@@ -270,15 +276,15 @@ public sealed class EngineUpdater
         return ActiveVersion;
     }
 
-    // Shared by stable updates and nightly installs: download the Windows build of exactly this
+    // Shared by stable updates and nightly installs: download this system's build of exactly this
     // release, verify it against the release's own checksum list (and GitHub's digest), unpack it
     // into a new folder beside the others and prove it runs. Returns the staging and version
     // folders; the caller deletes staging and either adopts or deletes the version folder.
     private async Task<(string Staging, string Target)> InstallAsync(EngineRelease release, string downloadBase, string latest,
         IProgress<double?>? progress, CancellationToken token, string prefix = "")
     {
-        var asset = SelectAsset(release.Assets.Keys, architecture)
-            ?? throw new EngineUpdateException($"yt-dlp {latest} has no Windows build for {architecture}.");
+        var asset = SelectAsset(release.Assets.Keys, architecture, platform)
+            ?? throw new EngineUpdateException($"yt-dlp {latest} has no {platform} build for {architecture}.");
         string sums = await GetTextAsync(AssetUrl(downloadBase, latest, ChecksumsName), api: false, token);
         string expected = ParseSha256Sums(sums, asset.Name)
             ?? throw new EngineUpdateException($"The official checksum list doesn't contain {asset.Name}.");
@@ -296,8 +302,8 @@ public sealed class EngineUpdater
                 throw new EngineUpdateException("The downloaded yt-dlp failed its integrity check.");
 
             // The new version is unpacked beside the active one; nothing points at it until it is proven.
-            Unpack(download, asset, target);
-            string reported = await readVersion(Path.Combine(target, ExecutableName), token);
+            Unpack(download, asset, target, platform);
+            string reported = await readVersion(Path.Combine(target, executableName), token);
             if (CompareVersions(reported, latest) != 0)
                 throw new EngineUpdateException($"The downloaded yt-dlp reported version {Clip(reported)} instead of {latest}.");
             return (staging, target);
@@ -388,7 +394,7 @@ public sealed class EngineUpdater
             string? bundledVersion = bundledStamp != null && state.BundledStamp == bundledStamp ? state.BundledVersion : null;
             if (state.Active is { } active && IsPlainName(active.Folder))
             {
-                string executable = Path.Combine(versionsPath, active.Folder, ExecutableName);
+                string executable = Path.Combine(versionsPath, active.Folder, executableName);
                 // An app update may ship a newer yt-dlp than the last engine update: the newer one wins.
                 if (File.Exists(executable) && (bundledVersion == null || CompareVersions(active.Version, bundledVersion) is null or >= 0))
                     return (executable, active.Version, true);
@@ -403,7 +409,7 @@ public sealed class EngineUpdater
         {
             if (state.NightlyActive is not { } nightly || !IsPlainName(nightly.Folder) || ParseVersion(nightly.Version) == null)
                 return null;
-            string executable = Path.Combine(versionsPath, nightly.Folder, ExecutableName);
+            string executable = Path.Combine(versionsPath, nightly.Folder, executableName);
             return File.Exists(executable) ? (executable, nightly.Version) : null;
         }
     }
@@ -510,23 +516,36 @@ public sealed class EngineUpdater
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private static void Unpack(string download, EngineAsset asset, string target)
+    /// <summary>The program of a system's yt-dlp build, as Downbender installs it.</summary>
+    public static string ExecutableFor(DesktopSystem platform) => platform == DesktopSystem.Linux ? "yt-dlp" : ExecutableName;
+
+    /// <summary>
+    /// Puts the download in <paramref name="target"/> as <see cref="ExecutableFor"/>. yt-dlp_win.zip
+    /// holds yt-dlp.exe; yt-dlp_linux.zip holds yt-dlp_linux (the archive's name), renamed yt-dlp.
+    /// </summary>
+    internal static void Unpack(string download, EngineAsset asset, string target, DesktopSystem platform)
     {
+        string executable = Path.Combine(target, ExecutableFor(platform));
         Directory.CreateDirectory(target);
-        if (!asset.IsArchive)
+        if (!asset.IsArchive) File.Move(download, executable);
+        else
         {
-            File.Move(download, Path.Combine(target, ExecutableName));
-            return;
+            using (var archive = ZipFile.OpenRead(download))
+            {
+                if (archive.Entries.Sum(e => e.Length) > MaxExtractedBytes)
+                    throw new EngineUpdateException("The yt-dlp archive is unexpectedly large.");
+                // Throws for any entry that would land outside the target folder.
+                archive.ExtractToDirectory(target);
+            }
+            string inside = platform == DesktopSystem.Linux ? Path.Combine(target, Path.GetFileNameWithoutExtension(asset.Name)) : executable;
+            if (!File.Exists(inside))
+                throw new EngineUpdateException($"The yt-dlp archive doesn't contain {Path.GetFileName(inside)}.");
+            if (inside != executable) File.Move(inside, executable);
         }
-        using (var archive = ZipFile.OpenRead(download))
-        {
-            if (archive.Entries.Sum(e => e.Length) > MaxExtractedBytes)
-                throw new EngineUpdateException("The yt-dlp archive is unexpectedly large.");
-            // Throws for any entry that would land outside the target folder.
-            archive.ExtractToDirectory(target);
-        }
-        if (!File.Exists(Path.Combine(target, ExecutableName)))
-            throw new EngineUpdateException($"The yt-dlp archive doesn't contain {ExecutableName}.");
+        // Zip archives and downloads may come without the execute bit.
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
     }
 
     private static string Describe(Exception error) => error switch
@@ -643,13 +662,18 @@ public sealed class EngineUpdater
     /// cancel, quit), and its fresh files are rescanned on every launch. The single file is only a
     /// fallback for a release that lacks the archive.
     /// </summary>
-    public static EngineAsset? SelectAsset(IEnumerable<string> names, Architecture architecture)
+    public static EngineAsset? SelectAsset(IEnumerable<string> names, Architecture architecture) =>
+        SelectAsset(names, architecture, DesktopSystem.Windows);
+
+    public static EngineAsset? SelectAsset(IEnumerable<string> names, Architecture architecture, DesktopSystem platform)
     {
-        (string Archive, string Single)? candidates = architecture switch
+        (string Archive, string Single)? candidates = (platform, architecture) switch
         {
-            Architecture.X64 => ("yt-dlp_win.zip", "yt-dlp.exe"),
-            Architecture.Arm64 => ("yt-dlp_win_arm64.zip", "yt-dlp_arm64.exe"),
-            Architecture.X86 => ("yt-dlp_win_x86.zip", "yt-dlp_x86.exe"),
+            (DesktopSystem.Windows, Architecture.X64) => ("yt-dlp_win.zip", "yt-dlp.exe"),
+            (DesktopSystem.Windows, Architecture.Arm64) => ("yt-dlp_win_arm64.zip", "yt-dlp_arm64.exe"),
+            (DesktopSystem.Windows, Architecture.X86) => ("yt-dlp_win_x86.zip", "yt-dlp_x86.exe"),
+            (DesktopSystem.Linux, Architecture.X64) => ("yt-dlp_linux.zip", "yt-dlp_linux"),
+            (DesktopSystem.Linux, Architecture.Arm64) => ("yt-dlp_linux_aarch64.zip", "yt-dlp_linux_aarch64"),
             _ => null
         };
         if (candidates is not var (archive, single)) return null;

@@ -20,6 +20,7 @@ internal static partial class Tests
         TestLinuxCaller();
         TestLinuxNotifications();
         TestLinuxCookies();
+        TestLinuxEngine();
         await Task.CompletedTask;
     }
 
@@ -189,9 +190,57 @@ internal static partial class Tests
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
+    private static void TestLinuxEngine()
+    {
+        const DesktopSystem linux = DesktopSystem.Linux;
+        var x64 = System.Runtime.InteropServices.Architecture.X64;
+        Check(EngineUpdater.SelectAsset(["yt-dlp_linux.zip", "yt-dlp_linux", "yt-dlp_win.zip"], x64, linux) == new EngineAsset("yt-dlp_linux.zip", true)
+              && EngineUpdater.SelectAsset(["yt-dlp_linux", "yt-dlp_win.zip"], x64, linux) == new EngineAsset("yt-dlp_linux", false)
+              && EngineUpdater.SelectAsset(["yt-dlp_linux_aarch64.zip"], System.Runtime.InteropServices.Architecture.Arm64, linux)
+                 == new EngineAsset("yt-dlp_linux_aarch64.zip", true)
+              && EngineUpdater.ExecutableFor(linux) == "yt-dlp", "Pick yt-dlp's Linux build, the directory build first");
+
+        // yt-dlp_linux.zip holds yt-dlp_linux beside _internal (checked against the 2026.12.12 release).
+        string folder = Path.Combine(Root, "linux-engine"), archive = Path.Combine(folder, "yt-dlp_linux.zip");
+        Directory.CreateDirectory(folder);
+        using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var writer = new StreamWriter(zip.CreateEntry("yt-dlp_linux").Open())) writer.Write("#!/bin/sh\n");
+            using (var writer = new StreamWriter(zip.CreateEntry("_internal/base_library.zip").Open())) writer.Write("x");
+        }
+        string target = Path.Combine(folder, "2026.12.12");
+        EngineUpdater.Unpack(archive, new EngineAsset("yt-dlp_linux.zip", true), target, linux);
+        string program = Path.Combine(target, "yt-dlp");
+        Check(File.Exists(program) && Directory.Exists(Path.Combine(target, "_internal")) && !File.Exists(Path.Combine(target, "yt-dlp_linux"))
+              && File.GetUnixFileMode(program).HasFlag(UnixFileMode.UserExecute), "Install yt-dlp's Linux build as an executable yt-dlp");
+        string single = Path.Combine(folder, "yt-dlp_linux"), singleTarget = Path.Combine(folder, "single");
+        File.WriteAllText(single, "#!/bin/sh\n");
+        EngineUpdater.Unpack(single, new EngineAsset("yt-dlp_linux", false), singleTarget, linux);
+        Check(File.GetUnixFileMode(Path.Combine(singleTarget, "yt-dlp")).HasFlag(UnixFileMode.UserExecute),
+            "Install the single-file Linux build as an executable yt-dlp");
+
+        const DesktopSystem system = DesktopSystem.Linux;
+        Check(ErrorHints.For("OSError: [Errno 36] File name too long: 'x'", system) is
+              { Title: "The folder's path is too long", ActionId: ErrorHints.ChooseFolder } deep && !deep.Detail.Contains("Windows")
+              && ErrorHints.For("PermissionError: [Errno 13] Permission denied: 'x'", system) is
+              { Title: "Downbender can't write to this folder" } denied && !denied.Detail.Contains("Windows"),
+            "Explain folder problems on Linux without blaming Windows");
+        Check(ErrorHints.For("ERROR: cannot decrypt v11 cookies: no key found", system)!.Detail.Contains("keyring"),
+            "Pass the system on to the cookie hints");
+        Check(SettingsWindow.TrayNoteFor(system) == "Closing the window keeps downloads going from the tray."
+              && !SettingsWindow.CookiesNoteFor(system).Contains("Windows")
+              && SettingsWindow.TrayNoteFor(DesktopSystem.Windows) == "Closing the window keeps downloads going from the notification area."
+              && SettingsWindow.CookiesNoteFor(DesktopSystem.Windows).EndsWith("Firefox works best on Windows."),
+            "Word the settings notes for each system");
+
+        Check(DiagnosticReport.Sanitize("ERROR: /media/ana/USB/a.mp4") == "ERROR: <path>"
+              && DiagnosticReport.Sanitize("ERROR: /mnt/data/a.mp4") == "ERROR: <path>"
+              && DiagnosticReport.Sanitize("ERROR: /run/media/ana/USB/a.mp4") == "ERROR: <path>", "Hide removable drives' paths, which name the user");
+    }
+
     private static void TestLinuxCookies()
     {
-        const CookiePlatform linux = CookiePlatform.Linux;
+        const DesktopSystem linux = DesktopSystem.Linux;
         Check(Cookies.Installed(p => p == "/home/a/snap/firefox/common/.mozilla/firefox", linux, "/home/a").Select(b => b.Id)
               .SequenceEqual(["firefox"]), "Find Firefox installed as a Snap");
         Check(Cookies.Installed(p => p == "/home/a/.config/google-chrome" || p == "/home/a/.mozilla/firefox", linux, "/home/a")
