@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -14,7 +15,7 @@ public enum SettingsSection { General, NameFormat, Cookies, Extension, Engine, U
 /// Downbender's Settings, laid out like the macOS Settings window: 01 General (simultaneous
 /// downloads, folder, default quality, download immediately, name format, notifications, sounds,
 /// clipboard, notification area), 02 Privacy (browser cookies), 03 Browser extension, 04 Download
-/// engine (stable / nightly yt-dlp) and 05 Downbender updates. Every change is saved at once:
+/// engine (stable / nightly yt-dlp, Update yt-dlp) and 05 Downbender updates. Every change is saved at once:
 /// <see cref="Preferences"/> to settings.json, and the folder and simultaneous downloads to the
 /// <see cref="Session"/> (raising <see cref="SessionChanged"/> so the owner saves the queue and
 /// starts waiting downloads). Esc closes the window.
@@ -33,6 +34,7 @@ public partial class SettingsWindow : Window
     private string? engineFailure;
     private bool updatingApp;
     private bool reviewing;
+    private bool updatingEngine;
 
     /// <summary>"Browser extension…" was clicked: the owner shows the extension dialog.</summary>
     public event Action? BrowserExtensionRequested;
@@ -60,6 +62,24 @@ public partial class SettingsWindow : Window
     /// and applies the downloaded update (MainWindow.RestartAsync).
     /// </summary>
     public event Action? RestartRequested;
+
+    /// <summary>
+    /// "Check for updates", "Check again" or "Retry" was clicked: the owner checks (MainWindow.CheckAppAsync),
+    /// so its update banner and notices follow. Without a handler the check runs here.
+    /// </summary>
+    public event Action? AppCheckRequested;
+
+    /// <summary>
+    /// "Update now" was clicked for a version a check found: the owner downloads it
+    /// (MainWindow.DownloadUpdateAsync). Without a handler the download runs here.
+    /// </summary>
+    public event Action? AppDownloadRequested;
+
+    /// <summary>
+    /// "Update yt-dlp" was clicked: the owner checks for a newer stable yt-dlp (MainWindow.UpdateEngineAsync)
+    /// and reports through <see cref="ShowEngineUpdate"/>. Without a handler the update runs here.
+    /// </summary>
+    public event Action? EngineUpdateRequested;
 
     /// <summary>
     /// <see cref="Session.Parallelism"/> or <see cref="Session.Folder"/> changed: the owner saves the
@@ -143,6 +163,7 @@ public partial class SettingsWindow : Window
             await SelectNightlyAsync();
         };
         LatestFixes.Click += async (_, _) => await InstallLatestFixesAsync();
+        UpdateEngine.Click += async (_, _) => await UpdateEngineAsync();
         EngineRetry.Click += async (_, _) => await InstallLatestFixesAsync();
         UseStable.Click += (_, _) => UseStableEngine();
 
@@ -503,6 +524,40 @@ public partial class SettingsWindow : Window
 
     private static string DiagnosticName(string channel) => channel == Preferences.NightlyChannel ? "Nightly" : "Stable";
 
+    /// <summary>The progress or the outcome of "Update yt-dlp"; an empty text hides it.</summary>
+    public void ShowEngineUpdate(string text, bool busy)
+    {
+        updatingEngine = busy;
+        EngineUpdateNote.Text = text;
+        EngineUpdateNote.IsVisible = text.Length > 0;
+        RefreshEngine();
+    }
+
+    private async Task UpdateEngineAsync()
+    {
+        if (engine == null || updatingEngine) return;
+        if (EngineUpdateRequested != null)
+        {
+            EngineUpdateRequested();
+            return;
+        }
+        ShowEngineUpdate("Checking for a newer yt-dlp…", busy: true);
+        EngineUpdateResult result;
+        try { result = await Task.Run(() => engine.CheckAndUpdateAsync(manual: true)); }
+        catch (Exception error) { result = new(EngineUpdateStatus.Failed, engine.ActiveVersion, null, error.Message); }
+        ShowEngineUpdate(MainWindow.EngineUpdateMessage(result), busy: false);
+    }
+
+    // "Checked for updates today at 10:42", as the Updates dialog said; nothing before the first check.
+    private static string? CheckedText(DateTimeOffset? at)
+    {
+        if (at is not { } time) return null;
+        var local = time.ToLocalTime();
+        return local.Date == DateTime.Today
+            ? "Checked for updates today at " + local.ToString("t", CultureInfo.CurrentCulture)
+            : "Checked for updates on " + local.ToString("d", CultureInfo.CurrentCulture);
+    }
+
     private void RefreshEngine()
     {
         bool nightlyInstalled = engine?.NightlyInstalled == true;
@@ -534,6 +589,11 @@ public partial class SettingsWindow : Window
         UseStable.IsVisible = preferences.EngineChannel != Preferences.StableChannel;
         LatestFixes.IsVisible = !installing && engineFailure == null && engine != null;
         LatestFixes.Content = nightlyInstalled ? "Update latest fixes" : "Try latest fixes";
+        UpdateEngine.IsVisible = engine != null;
+        UpdateEngine.IsEnabled = !updatingEngine;
+        string? checkedText = CheckedText(engine?.LastChecked);
+        EngineChecked.Text = checkedText ?? "";
+        EngineChecked.IsVisible = checkedText != null;
     }
 
     // ---- Downbender updates (macOS UpdatesSection) ------------------------------------------
@@ -544,8 +604,13 @@ public partial class SettingsWindow : Window
     {
         if (app == null) return;
         // What RefreshApp shows: a found version first, even with an older one downloaded.
-        if (app.State == AppUpdater.Phase.Available) await RunAppUpdateAsync(download: true);
+        if (app.State == AppUpdater.Phase.Available)
+        {
+            if (AppDownloadRequested != null) AppDownloadRequested();
+            else await RunAppUpdateAsync(download: true);
+        }
         else if (app.IsReadyToApply) RestartRequested?.Invoke();
+        else if (AppCheckRequested != null) AppCheckRequested();
         else await RunAppUpdateAsync(download: preferences.AutoUpdate);
     }
 

@@ -22,6 +22,15 @@ internal interface IExtensionHost
     bool IsConnected(ExtensionBrowser browser);
     /// <summary>The browser whose connection <paramref name="browser"/> falls back to, see <see cref="BrowserBridge.ConnectedThrough(ExtensionBrowser)"/>.</summary>
     ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser);
+    /// <summary>
+    /// Not set up, registered but waiting for the extension, or Connected, see
+    /// <see cref="BrowserBridge.Status(ExtensionBrowser)"/>. A host that cannot hear the extension
+    /// calls every registration connected.
+    /// </summary>
+    ExtensionStatus Status(ExtensionBrowser browser) =>
+        IsConnected(browser) || ConnectedThrough(browser) != null ? ExtensionStatus.Connected : ExtensionStatus.NotSetUp;
+    /// <summary>See <see cref="BrowserBridge.HeardUnidentified(ExtensionBrowser)"/>.</summary>
+    DateTimeOffset? HeardUnidentified(ExtensionBrowser browser) => null;
     void Connect(ExtensionBrowser browser);
     void Disconnect(ExtensionBrowser browser);
     void OpenExtensionsPage(ExtensionBrowser browser);
@@ -39,6 +48,8 @@ internal sealed class WindowsExtensionHost : IExtensionHost
 
     public bool IsConnected(ExtensionBrowser browser) => BrowserBridge.IsConnected(browser);
     public ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser) => BrowserBridge.ConnectedThrough(browser);
+    public ExtensionStatus Status(ExtensionBrowser browser) => BrowserBridge.Status(browser);
+    public DateTimeOffset? HeardUnidentified(ExtensionBrowser browser) => BrowserBridge.HeardUnidentified(browser);
     public void Connect(ExtensionBrowser browser) => BrowserBridge.Connect(browser);
     public void Disconnect(ExtensionBrowser browser) => BrowserBridge.Disconnect(browser);
 
@@ -56,6 +67,8 @@ internal sealed class WindowsExtensionHost : IExtensionHost
 /// "Browser extension", the counterpart of section 03 of the macOS settings: pick Google Chrome,
 /// Brave, Microsoft Edge or Chromium, then Install extension (registers Downbender for that
 /// browser, opens its extensions page and shows the folder to load unpacked) or Disconnect.
+/// Each browser is "Not set up", "Registered — waiting for the extension" (with the steps to load
+/// it) until Downbender Companion reaches Downbender from that browser, then "Connected".
 /// While it checks it says "Checking extension"; a failure says "Extension unavailable" with
 /// "Try again".
 /// </summary>
@@ -63,13 +76,22 @@ internal sealed class BrowserExtensionDialog : Window
 {
     private enum Phase { Checking, Unavailable, NoBrowsers, Ready }
 
+    /// <summary>A registration of its own, the browser whose one it uses otherwise, and what the extension said.</summary>
+    private sealed record BrowserState(bool Own, ExtensionBrowser? Through, ExtensionStatus Status, DateTimeOffset? Unidentified);
+
+    public const string NotSetUpText = "Not set up";
+    public const string WaitingText = "Registered — waiting for the extension";
+    public const string ConnectedText = "Connected";
+
     private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#ABABB2"));
     private readonly IExtensionHost? host;
     private readonly Action? startListening, stopListening;
     private readonly StackPanel status = new() { Spacing = 12 };
-    private readonly HashSet<ExtensionBrowser> installing = [];
-    private readonly Dictionary<ExtensionBrowser, bool> connected = [];
-    private readonly Dictionary<ExtensionBrowser, ExtensionBrowser?> through = [];
+    // Browsers installed from this dialog, with the state the host reported right after: until that
+    // changes the dialog keeps showing the steps, also with a host that calls any registration
+    // connected. It also knows the folder's path was just copied.
+    private readonly Dictionary<ExtensionBrowser, ExtensionStatus> installing = [];
+    private readonly Dictionary<ExtensionBrowser, BrowserState> states = [];
     private readonly Button close = new() { Content = "Close", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
     private List<ExtensionBrowser> browsers = [];
     private ExtensionBrowser? selected;
@@ -169,10 +191,10 @@ internal sealed class BrowserExtensionDialog : Window
         }
         try
         {
-            var (hasExtension, found, states, shared) = await Task.Run(() =>
+            var (hasExtension, found, fresh) = await Task.Run(() =>
             {
                 var list = host.Browsers().ToList();
-                return (host.HasExtension, list, list.ToDictionary(b => b, host.IsConnected), list.ToDictionary(b => b, host.ConnectedThrough));
+                return (host.HasExtension, list, list.ToDictionary(b => b, Read));
             });
             if (!hasExtension)
             {
@@ -182,16 +204,14 @@ internal sealed class BrowserExtensionDialog : Window
             }
             // Coming back with nothing changed keeps the dialog (and the keyboard focus) as it is.
             if (quiet && phase == Phase.Ready && hasExtension && found.SequenceEqual(browsers)
-                && found.All(b => connected.GetValueOrDefault(b) == states[b] && through.GetValueOrDefault(b) == shared[b]))
+                && found.All(b => states.GetValueOrDefault(b) == fresh[b]))
                 return;
             browsers = found;
-            connected.Clear();
-            foreach (var (browser, on) in states) connected[browser] = on;
-            through.Clear();
-            foreach (var (browser, via) in shared) through[browser] = via;
-            // A connected browser first: the one the user most likely came to manage.
+            states.Clear();
+            foreach (var (browser, state) in fresh) Keep(browser, state);
+            // A registered browser first: the one the user most likely came to manage.
             if (selected is not { } current || !browsers.Contains(current))
-                selected = browsers.Count == 0 ? null : browsers.FirstOrDefault(b => connected[b], browsers[0]);
+                selected = browsers.Count == 0 ? null : browsers.FirstOrDefault(b => states[b].Own, browsers[0]);
             phase = browsers.Count == 0 ? Phase.NoBrowsers : Phase.Ready;
         }
         catch (Exception failure)
@@ -217,8 +237,9 @@ internal sealed class BrowserExtensionDialog : Window
         try
         {
             host.Connect(browser);
-            installing.Add(browser);
+            installing.Remove(browser);
             ReadConnections();
+            installing[browser] = states.TryGetValue(browser, out var state) ? state.Status : ExtensionStatus.NotSetUp;
             startListening?.Invoke();
             await CopyFolderPathAsync();
             host.ShowFolder();
@@ -243,7 +264,7 @@ internal sealed class BrowserExtensionDialog : Window
             host.Disconnect(browser);
             installing.Remove(browser);
             ReadConnections();
-            if (!connected.Values.Any(on => on)) stopListening?.Invoke();
+            if (!states.Values.Any(state => state.Own)) stopListening?.Invoke();
         }
         catch (Exception failure)
         {
@@ -259,12 +280,26 @@ internal sealed class BrowserExtensionDialog : Window
     private void ReadConnections()
     {
         if (host == null) return;
-        foreach (var browser in browsers)
-        {
-            connected[browser] = host.IsConnected(browser);
-            through[browser] = host.ConnectedThrough(browser);
-        }
+        foreach (var browser in browsers) Keep(browser, Read(browser));
     }
+
+    private BrowserState Read(ExtensionBrowser browser) =>
+        new(host!.IsConnected(browser), host.ConnectedThrough(browser), host.Status(browser), host.HeardUnidentified(browser));
+
+    private void Keep(ExtensionBrowser browser, BrowserState state)
+    {
+        states[browser] = state;
+        // News from the host (the extension spoke, or the registration went) ends the install steps.
+        if (installing.TryGetValue(browser, out var after) && after != state.Status) installing.Remove(browser);
+    }
+
+    private ExtensionStatus Shown(ExtensionBrowser browser, BrowserState state) =>
+        state.Status != ExtensionStatus.NotSetUp && installing.ContainsKey(browser) ? ExtensionStatus.Waiting : state.Status;
+
+    private static TextBlock Heading(string text, string color) => new()
+    {
+        Text = text, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse(color))
+    };
 
     private async Task ShowFolderAsync()
     {
@@ -368,42 +403,48 @@ internal sealed class BrowserExtensionDialog : Window
         status.Children.Add(row);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (!connected.GetValueOrDefault(browser) && through.GetValueOrDefault(browser) is { } via)
+        var state = states.GetValueOrDefault(browser) ?? new(false, null, ExtensionStatus.NotSetUp, null);
+        var shown = Shown(browser, state);
+        // Its own key is gone, but it still reads another browser's: say so instead of "not set up".
+        string? shared = !state.Own && state.Through is { } via
+            ? via == ExtensionBrowser.Chromium ? "Brave and Chromium" : BrowserBridge.Info(via).Name
+            : null;
+        if (shown == ExtensionStatus.NotSetUp)
         {
-            // Its own key is gone, but it still reads another browser's: say so instead of "not connected".
-            string shared = via == ExtensionBrowser.Chromium ? "Brave and Chromium" : BrowserBridge.Info(via).Name;
-            status.Children.Add(new TextBlock
-            {
-                Text = "Connected", FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#77D897"))
-            });
-            status.Children.Add(Paragraph($"{info.Name} uses the connection of {shared}, so Downbender Companion in {info.Name} "
-                + $"sends links to Downbender while it is open. Disconnecting {shared} disconnects {info.Name} too."));
-            buttons.Children.Add(ActionButton("Show folder", ShowFolderAsync));
-            buttons.Children.Add(ActionButton("Open extensions page", () => OpenPageAsync(browser)));
-        }
-        else if (connected.GetValueOrDefault(browser))
-        {
-            if (installing.Contains(browser))
-                status.Children.Add(Paragraph($"In {info.Name}, turn on Developer mode, choose Load unpacked and select the "
-                    + "ChromeExtension folder. Its path is copied: if the folder is hidden, paste it into the Folder box."));
-            else
-            {
-                status.Children.Add(new TextBlock
-                {
-                    Text = "Connected", FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#77D897"))
-                });
-                status.Children.Add(Paragraph($"Downbender Companion in {info.Name} sends links to Downbender while it is open. "
-                    + "To uninstall, remove it in the browser and disconnect it here."));
-            }
-            buttons.Children.Add(ActionButton("Show folder", ShowFolderAsync));
-            buttons.Children.Add(ActionButton("Open extensions page", () => OpenPageAsync(browser)));
-            buttons.Children.Add(ActionButton("Disconnect", () => DisconnectAsync(browser), "danger"));
-        }
-        else
-        {
+            status.Children.Add(Heading(NotSetUpText, "#ABABB2"));
             status.Children.Add(Paragraph($"Downbender registers itself for {info.Name}, opens its extensions page and shows the "
                 + "ChromeExtension folder to load. Keep Downbender running to receive links."));
             buttons.Children.Add(ActionButton("Install extension", () => InstallAsync(browser), "primary"));
+        }
+        else
+        {
+            if (shown == ExtensionStatus.Connected)
+            {
+                status.Children.Add(Heading(ConnectedText, "#77D897"));
+                status.Children.Add(Paragraph(shared != null
+                    ? $"{info.Name} uses the connection of {shared}, so Downbender Companion in {info.Name} sends links to Downbender "
+                      + $"while it is open. Disconnecting {shared} disconnects {info.Name} too."
+                    : $"Downbender Companion in {info.Name} sends links to Downbender while it is open. "
+                      + "To uninstall, remove it in the browser and disconnect it here."));
+            }
+            else
+            {
+                // Registered, but Downbender Companion has not reached Downbender from this browser yet.
+                status.Children.Add(Heading(WaitingText, "#F7C568"));
+                if (shared != null)
+                    status.Children.Add(Paragraph($"{info.Name} uses the connection of {shared}. Disconnecting {shared} disconnects {info.Name} too."));
+                string copied = installing.ContainsKey(browser) ? "Its path is copied" : "Show folder copies its path";
+                status.Children.Add(Paragraph($"In {info.Name}, turn on Developer mode, choose Load unpacked and select the "
+                    + $"ChromeExtension folder. {copied}: if the folder is hidden, paste it into the Folder box."));
+                status.Children.Add(Caption($"Already loaded? Click its reload button on the extensions page or restart {info.Name}. "
+                    + "This says Connected once Downbender Companion reaches Downbender."));
+                if (state.Unidentified != null)
+                    status.Children.Add(Caption("Downbender Companion did reach Downbender from a browser Downbender could not identify. "
+                        + $"If that was {info.Name}, it already works."));
+            }
+            buttons.Children.Add(ActionButton("Show folder", ShowFolderAsync));
+            buttons.Children.Add(ActionButton("Open extensions page", () => OpenPageAsync(browser)));
+            if (state.Own) buttons.Children.Add(ActionButton("Disconnect", () => DisconnectAsync(browser), "danger"));
         }
         status.Children.Add(buttons);
         if (browser is ExtensionBrowser.Brave or ExtensionBrowser.Chromium)

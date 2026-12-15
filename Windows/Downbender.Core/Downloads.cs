@@ -116,7 +116,45 @@ public sealed class Download : INotifyPropertyChanged
     // yt-dlp work, as opposed to a direct file: engines, diagnostics and "Choose quality…" apply to it.
     [JsonIgnore] public bool IsMedia => NeedsAnalysis || Format.Kind != Output.File;
     [JsonIgnore] public bool IsMismatch => State == TransferState.Complete && DeliveredMismatch;
-    [JsonIgnore] public string Chip => NeedsAnalysis ? "" : Format.ToString();
+    [JsonIgnore] public bool IsCancelled => State == TransferState.Cancelled;
+    // The macOS quality chip ("1080p", "MP3"); direct files and analysis cards have none.
+    [JsonIgnore] public string Chip => NeedsAnalysis || Format.Kind == Output.File ? "" : Format.ToString();
+    /// <summary>The macOS row's state, beside its coloured dot: ACTIVE, PAUSED, DONE, ANALYSIS_ERROR…</summary>
+    [JsonIgnore] public string StateLabel => State switch
+    {
+        TransferState.Queued => "QUEUED",
+        TransferState.Active when Progress.Processing => "FINALIZING",
+        TransferState.Active => "ACTIVE",
+        TransferState.Paused => "PAUSED",
+        TransferState.Complete => "DONE",
+        TransferState.Failed when NeedsAnalysis => "ANALYSIS_ERROR",
+        TransferState.Failed => "FAILED",
+        _ => "CANCELLED"
+    };
+    /// <summary>"YOUTUBE.COM / MEDIA / STABLE": the site, yt-dlp or a direct file, and the engine of the last attempt.</summary>
+    [JsonIgnore] public string SourceLabel
+    {
+        get
+        {
+            string host = Url.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? Url.Host[4..] : Url.Host;
+            var parts = new List<string> { host.ToUpperInvariant(), IsMedia ? "MEDIA" : "DIRECT" };
+            if (IsMedia && Engine is { Length: > 0 } engine) parts.Add(engine.ToUpperInvariant());
+            return string.Join(" / ", parts);
+        }
+    }
+    // As on macOS, failed and cancelled rows drop the progress bar; a finished one shows it full.
+    [JsonIgnore] public bool ShowsBar => State is TransferState.Queued or TransferState.Active or TransferState.Paused or TransferState.Complete;
+    /// <summary>The macOS row's caption: "72% · 23.47MiB/s · 00:18", "Paused · 30%", "Done · 1080p · MP4"…</summary>
+    [JsonIgnore] public string StatusLine => State switch
+    {
+        TransferState.Queued => "Queued",
+        TransferState.Active when Progress.Detail.Length == 0 => Progress.Processing ? "Finalizing…" : "Downloading…",
+        TransferState.Active => Progress.Detail.Replace("  ·  ", " · "),
+        TransferState.Paused => $"Paused · {(int)Percent}%",
+        TransferState.Complete => DeliveredNote is { Length: > 0 } note ? DeliveredMismatch ? note : "Done · " + note : "Done",
+        TransferState.Failed => Detail,
+        _ => "Cancelled"
+    };
     /// <summary>"Try latest fixes" or "Retry with stable" when switching engines may fix this failure.</summary>
     [JsonIgnore] public string? RecoveryLabel => Failure.EngineRecovery(this)?.ActionLabel;
     [JsonIgnore] public string ActionLabel => Stopping ? "Stopping…" : Processing ? "Finishing…" : State switch

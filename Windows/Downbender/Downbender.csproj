@@ -12,6 +12,8 @@
     <!-- Keep in step with vpk in Windows/.config/dotnet-tools.json and VELOPACK_VERSION in scripts/bundle-windows.py. -->
     <PackageReference Include="Velopack" Version="1.2.161" />
     <AvaloniaResource Include="App.ico" />
+    <!-- The empty queue's animated mark (macOS BendingMark): docs/assets/AppIcon.png at 3× its 146 px size. -->
+    <AvaloniaResource Include="Assets/AppIcon.png" />
     <InternalsVisibleTo Include="Downbender.Tests" />
   </ItemGroup>
 </Project>

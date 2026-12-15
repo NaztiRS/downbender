@@ -46,6 +46,16 @@ internal static partial class Tests
     private static List<string?> DialogButtons(Window window) =>
         window.OwnedWindows.Single().GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).ToList();
 
+    // Settings, opened from the window as the gear does: it holds what the old Updates button did.
+    private static SettingsWindow OpenSettingsOf(MainWindow window, SettingsSection section = SettingsSection.Updates)
+    {
+        window.OpenSettings(section);
+        Dispatcher.UIThread.RunJobs();
+        return window.OwnedWindows.OfType<SettingsWindow>().Single();
+    }
+
+    private static T In<T>(Window window, string name) where T : Control => window.FindControl<T>(name)!;
+
     private static async Task<bool> Until(Func<bool> condition, int milliseconds = 15000)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(milliseconds);
@@ -92,21 +102,25 @@ internal static partial class Tests
         var media = MediaOf(window);
         Check(media.YtDlp == bundled, "Start yt-dlp from the package until an update is installed");
 
-        Click(Control<Button>(window, "UpdatesButton"));
-        Dispatcher.UIThread.RunJobs();
-        string text = window.DescribeUpdates();
-        Check(DialogTitle(window) == "Updates" && DialogButtons(window).SequenceEqual(["Close", "Update yt-dlp"])
-            && text.Contains("Updates need the installed app") && text.Contains("yt-dlp") && text.Split('\n').Length == 2,
-            "Updates shows both versions and offers a yt-dlp update in a copy that was not installed");
+        var settings = OpenSettingsOf(window, SettingsSection.Engine);
+        var updateEngine = In<Button>(settings, "UpdateEngine");
+        Check(updateEngine.IsEffectivelyVisible && updateEngine.Content as string == "Update yt-dlp"
+            && await Until(() => In<TextBlock>(settings, "EngineVersions").Text!.StartsWith("Stable 2026.12.12"))
+            && In<SelectableTextBlock>(settings, "UpdateDetail").Text!.Contains("Updates need the installed app"),
+            "Settings shows both versions and offers a yt-dlp update in a copy that was not installed");
 
         feed.Publish("2026.12.20", UpdaterEngineZip("2026.12.20"));
-        Click(ButtonIn(window.OwnedWindows.Single(), "Update yt-dlp"));
-        Check(await Until(() => NoticeText(window) == "yt-dlp is now version 2026.12.20. New downloads use it."),
-            "Update yt-dlp from the Updates dialog and say what new downloads use");
+        Click(updateEngine);
+        Check(await Until(() => NoticeText(window) == "yt-dlp is now version 2026.12.20. New downloads use it.")
+            && In<TextBlock>(settings, "EngineUpdateNote").Text == "yt-dlp is now version 2026.12.20. New downloads use it."
+            && updateEngine.IsEnabled, "Update yt-dlp from Settings and say what new downloads use");
         Check(media.YtDlp == engine.ExecutablePath && media.YtDlp != bundled && engine.UsesUpdatedEngine,
             "Start the next yt-dlp process from the updated engine");
-        Check(window.DescribeUpdates().Contains("yt-dlp 2026.12.20  ·  updated  ·  checked today at"),
+        Check(await Until(() => In<TextBlock>(settings, "EngineVersions").Text!.StartsWith("Stable 2026.12.20 (updated)"))
+            && In<TextBlock>(settings, "EngineChecked").Text!.StartsWith("Checked for updates today at"),
             "Show the updated yt-dlp version and when it was checked");
+        settings.Close();
+        Dispatcher.UIThread.RunJobs();
 
         feed.Status = HttpStatusCode.Forbidden;
         await window.UpdateEngineAsync();
@@ -165,8 +179,14 @@ internal static partial class Tests
         var session = new Session { Accepted = true, Folder = Root };
         var window = OpenUpdates(session, app, null);
         var bar = Control<Border>(window, "UpdateBar");
-        Check(!bar.IsVisible && window.DescribeUpdates() == "Downbender 1.9.1  ·  Checks for updates once a day.\nyt-dlp  ·  bundled with Downbender",
+        var settings = OpenSettingsOf(window);
+        var action = In<Button>(settings, "UpdateAction");
+        Check(!bar.IsVisible && In<TextBlock>(settings, "UpdateTitle").Text == "Downbender application"
+            && In<SelectableTextBlock>(settings, "UpdateDetail").Text == "Checks for a newer Downbender release."
+            && action.Content as string == "Check for updates" && In<TextBlock>(settings, "VersionText").Text == "V1.9.1",
             "Show the installed version while no update is waiting");
+        settings.Close();
+        Dispatcher.UIThread.RunJobs();
         await window.CheckAppAsync();
         Check(NoticeText(window) == "Downbender 1.9.1 is up to date." && !bar.IsVisible, "Report an up-to-date Downbender");
         feed.Fail = true;
@@ -177,44 +197,46 @@ internal static partial class Tests
 
         feed.Version = "1.10.0";
         feed.Hold = new();
-        Click(Control<Button>(window, "UpdatesButton"));
-        Dispatcher.UIThread.RunJobs();
-        Check(DialogButtons(window).SequenceEqual(["Close", "Check for updates"]), "Offer a manual check in an installed copy");
-        Click(ButtonIn(window.OwnedWindows.Single(), "Check for updates"));
+        settings = OpenSettingsOf(window);
+        action = In<Button>(settings, "UpdateAction");
+        // After the failed check above, Settings words the manual check "Retry", as on macOS.
+        Check(action.Content as string == "Retry" && action.IsEffectivelyVisible
+            && In<TextBlock>(settings, "UpdateTitle").Text == "Update failed", "Offer a manual check in an installed copy");
+        Click(action);
         var text = Control<TextBlock>(window, "UpdateText");
         var update = Control<Button>(window, "UpdateNowButton");
         // Automatic updates are off by default, as on macOS: a check only finds the new version.
         Check(app.AutoUpdate != null && await Until(() => bar.IsVisible && text.Text == "Downbender v1.10.0 is available")
-            && update.IsVisible && Control<Button>(window, "LaterButton").IsVisible && !Control<Button>(window, "RestartButton").IsVisible
+            && update.IsVisible && update.Content as string == "UPDATE" && Control<Button>(window, "LaterButton").IsVisible
+            && !Control<Button>(window, "RestartButton").IsVisible && !Control<StackPanel>(window, "UpdateProgressPanel").IsVisible
             && !app.IsReadyToApply && NoticeText(window) == "", "Offer a version found while automatic updates are off");
+        Check(await Until(() => action.Content as string == "Update now")
+            && In<SelectableTextBlock>(settings, "UpdateDetail").Text == "Downbender v1.9.1 → v1.10.0",
+            "Settings offers Update now for the found version");
         Click(Control<Button>(window, "LaterButton"));
         Check(!bar.IsVisible, "Dismiss the found version");
-        Click(Control<Button>(window, "UpdatesButton"));
+        settings.Close();
         Dispatcher.UIThread.RunJobs();
-        Check(DialogButtons(window).SequenceEqual(["Close", "Update now"])
-            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.10.0 is available."), "Updates offers Update now for the found version");
-        window.OwnedWindows.Single().KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        await Settle();
         await window.CheckAppAsync();
         Check(bar.IsVisible && update.IsVisible, "A manual check offers a dismissed version again");
         Click(update);
-        Check(await Until(() => bar.IsVisible && text.Text?.StartsWith("Downloading Downbender 1.10.0…") == true)
-            && !Control<Button>(window, "RestartButton").IsVisible && !update.IsVisible, "Show the download of a new version in the update bar");
+        Check(await Until(() => bar.IsVisible && text.Text == "Updating Downbender")
+            && Control<StackPanel>(window, "UpdateProgressPanel").IsVisible && Control<TextBlock>(window, "UpdatePercent").Text!.EndsWith('%')
+            && !Control<Button>(window, "RestartButton").IsVisible && !update.IsVisible, "Show the download of a new version in the update banner");
         feed.Hold.SetResult();
         Check(await Until(() => Control<Button>(window, "RestartButton").IsVisible)
-            && text.Text == "Downbender 1.10.0 is ready  ·  It installs when you quit Downbender" && app.IsReadyToApply,
+            && text.Text == "Downbender was updated" && Control<TextBlock>(window, "UpdateDetail").Text == "Restart when you're ready."
+            && Control<Button>(window, "RestartButton").Content as string == "RESTART" && app.IsReadyToApply,
             "Offer the restart once the new version is downloaded");
-        Check(await Until(() => NoticeText(window) == ""), "Let the update bar replace the checking message");
+        Check(await Until(() => NoticeText(window) == ""), "Let the update banner replace the checking message");
 
         Click(Control<Button>(window, "LaterButton"));
-        Check(!bar.IsVisible, "Later hides the update bar");
-        Click(Control<Button>(window, "UpdatesButton"));
+        Check(!bar.IsVisible, "Later hides the update banner");
+        settings = OpenSettingsOf(window);
+        Check(In<Button>(settings, "UpdateAction").Content as string == "Restart Downbender"
+            && In<TextBlock>(settings, "UpdateTitle").Text == "Downbender was updated", "Settings offers the restart while an update waits");
+        settings.Close();
         Dispatcher.UIThread.RunJobs();
-        Check(DialogButtons(window).SequenceEqual(["Close", "Restart to update"])
-            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.10.0 is ready and installs when you quit Downbender."),
-            "Updates offers the restart while an update waits");
-        window.OwnedWindows.Single().KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        await Settle();
 
         var job = Stored("Long video", TransferState.Active);
         session.Jobs.Add(job);

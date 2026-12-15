@@ -58,8 +58,9 @@ public partial class App : Application
     {
         if (OperatingSystem.IsWindows())
         {
-            // Another copy (a portable one) may have taken over the browser connection; leave it.
-            try { if (BrowserBridge.Registration() == BridgeRegistration.Current) BrowserBridge.Register(false); }
+            // The browser connection goes if it starts this copy, anything in its folder or a program
+            // that is gone; another existing copy (a portable one) that took it over keeps it.
+            try { BrowserBridge.Uninstall(BrowserBridge.InstallFolder(AppContext.BaseDirectory, File.Exists)); }
             catch (Exception) { }
             // The same for downbender://, which only goes if it still opens this copy.
             try { UrlScheme.Unregister(); }

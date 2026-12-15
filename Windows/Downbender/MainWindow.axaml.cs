@@ -106,9 +106,13 @@ public partial class MainWindow : Window, IQueueSurface
         Rows.AddHandler(DragDrop.DragLeaveEvent, RowsDragLeave);
         Rows.AddHandler(DragDrop.DropEvent, RowsDrop);
         Rows.ItemsSource = rows;
-        BrowserButton.IsVisible = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "ChromeExtension"));
-        Limit.ItemsSource = new[] { 1, 2, 3, 4 };
-        Limit.SelectedItem = session.Parallelism;
+        // As on macOS, the summary rail needs 780 px; a narrower window shows the compact bar instead.
+        Body.SizeChanged += (_, _) => ApplyWidth();
+        // The empty queue's mark only moves while it can be seen, not while the window waits in the tray.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) RefreshMark();
+        };
         queue.Changed += Refresh;
         queue.Finished += OnFinished;
         Refresh();
@@ -295,21 +299,65 @@ public partial class MainWindow : Window, IQueueSurface
     private void Refresh()
     {
         SyncRows();
-        Total.Text = session.Jobs.Count.ToString("00");
-        TotalLabel.Text = session.Jobs.Count == 1 ? "job total" : "jobs total";
+        int count = session.Jobs.Count;
+        Total.Text = count.ToString("00");
+        TotalLabel.Text = count == 1 ? "job total" : "jobs total";
+        CompactTotal.Text = "QUEUE " + count.ToString("00");
         RefreshFilters();
-        PauseAll.IsEnabled = session.Jobs.Any(j => j.CanPause);
-        ResumeAll.IsEnabled = session.Jobs.Any(j => j.IsPaused);
+        int pausable = session.Jobs.Count(j => j.CanPause), resumable = session.Jobs.Count(j => j.IsPaused);
+        PauseAll.IsEnabled = pausable > 0;
+        ResumeAll.IsEnabled = resumable > 0;
+        DescribeBatch(PauseAll, "Pause", pausable);
+        DescribeBatch(ResumeAll, "Resume", resumable);
         RefreshDialogButtons();
-        Clear.IsEnabled = session.Jobs.Any(j => j.Settled && !j.Stopping);
-        Empty.IsVisible = session.Jobs.Count == 0;
-        FilteredEmpty.IsVisible = session.Jobs.Count > 0 && rows.Count == 0;
-        FolderName.Text = Path.GetFileName(session.Folder.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
-            ? name + "  …" : session.Folder;
-        ToolTip.SetTip(FolderButton, session.Folder);
+        // macOS: an empty queue shows the mark alone, without the sidebar; filters that match
+        // nothing say so in place of the list.
+        Empty.IsVisible = count == 0;
+        QueueArea.IsVisible = count > 0;
+        FilteredEmpty.IsVisible = count > 0 && rows.Count == 0;
+        FolderName.Text = FolderLabel(session.Folder);
+        ToolTip.SetTip(FolderButton, $"{session.Folder}\nChoose a download folder");
         AutomationProperties.SetName(FolderButton, "Output folder: " + session.Folder);
+        AutomationProperties.SetHelpText(FolderButton, "Choose a download folder");
+        ApplyWidth();
+        RefreshMark();
         Save();
     }
+
+    // macOS help of the batch buttons: "Pause 2 downloads", or "No downloads to pause".
+    private static void DescribeBatch(Button button, string action, int count)
+    {
+        string help = count switch
+        {
+            0 => $"No downloads to {action.ToLowerInvariant()}",
+            1 => $"{action} 1 download",
+            _ => $"{action} {count} downloads"
+        };
+        ToolTip.SetTip(button, help);
+        AutomationProperties.SetHelpText(button, help);
+    }
+
+    // "~\Downloads" for a folder in the user's profile, as macOS shows "~/Downloads"; any other folder in full.
+    internal static string FolderLabel(string folder)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd(Path.DirectorySeparatorChar);
+        if (home.Length == 0 || !folder.StartsWith(home, StringComparison.OrdinalIgnoreCase)) return folder;
+        string rest = folder[home.Length..];
+        return rest.Length == 0 ? "~" : rest[0] == Path.DirectorySeparatorChar ? "~" + rest : folder;
+    }
+
+    // The summary rail from 780 px, as on macOS; below that the compact bar takes its place.
+    private void ApplyWidth()
+    {
+        double width = Body.Bounds.Width > 0 ? Body.Bounds.Width : Width;
+        bool wide = width >= 780;
+        Rail.IsVisible = RailLine.IsVisible = wide;
+        CompactBar.IsVisible = !wide;
+        // The completion banner centres over the queue, clear of the rail.
+        BannerHost.Margin = new Thickness(wide && QueueArea.IsVisible ? Rail.Width + 1 : 0, 0, 0, 0);
+    }
+
+    private void RefreshMark() => Mark.Classes.Set("playing", IsVisible && Empty.IsVisible);
 
     // While a link is checked or reviewed, the buttons that open other dialogs wait. A dialog
     // opened during the check would end up under the review, and the review would keep the
@@ -317,10 +365,11 @@ public partial class MainWindow : Window, IQueueSurface
     private void RefreshDialogButtons()
     {
         bool idle = analysis == null;
-        FolderButton.IsEnabled = UpdatesButton.IsEnabled = BrowserButton.IsEnabled = RestartButton.IsEnabled = idle;
+        FolderButton.IsEnabled = RestartButton.IsEnabled = SettingsButton.IsEnabled = idle;
         if (settings != null && settings.Reviewing == idle) settings.Reviewing = !idle;
-        SettingsButton.IsEnabled = idle;
-        CancelAll.IsEnabled = idle && session.Jobs.Any(j => j.CanCancel);
+        int cancellable = session.Jobs.Count(j => j.CanCancel);
+        CancelAll.IsEnabled = idle && cancellable > 0;
+        DescribeBatch(CancelAll, "Cancel", cancellable);
         // Retrying failed links analyses them again, so it waits for the current review too.
         int retryable = session.Jobs.Count(IsRetryableFailure);
         RetryStable.IsVisible = RetryNightly.IsVisible = retryable > 0;
@@ -328,6 +377,14 @@ public partial class MainWindow : Window, IQueueSurface
         string operations = retryable == 1 ? "1 failed yt-dlp operation" : $"{retryable} failed yt-dlp operations";
         ToolTip.SetTip(RetryStable, $"Retry {operations} with Stable");
         ToolTip.SetTip(RetryNightly, $"Retry {operations} with Nightly");
+        bool settled = session.Jobs.Any(j => j.Settled);
+        Clear.IsVisible = settled;
+        Clear.IsEnabled = !switchingEngine && session.Jobs.Any(j => j.Settled && !j.Stopping);
+        // macOS queueActionsBar: the batch line while something can be cancelled, the clean-up line
+        // while something failed or finished, and no bar at all when neither applies.
+        BatchLine.IsVisible = cancellable > 0;
+        CleanupLine.IsVisible = retryable > 0 || settled;
+        ActionsBar.IsVisible = BatchLine.IsVisible || CleanupLine.IsVisible;
     }
 
     // Applies insertions, removals and moves instead of replacing the list, which would recreate
@@ -575,21 +632,14 @@ public partial class MainWindow : Window, IQueueSurface
         catch (Exception error) { ShowNotice(error.Message); }
     }
 
-    private void LimitChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (Limit.SelectedItem is not int limit || session.Parallelism == limit) return;
-        session.Parallelism = limit;
-        queue.Pump();
-    }
-
     private void PauseClicked(object? sender, RoutedEventArgs e) => queue.Stop(session.Jobs);
     private void ResumeClicked(object? sender, RoutedEventArgs e) => queue.Resume(session.Jobs.Where(j => j.IsPaused));
     private void ClearClicked(object? sender, RoutedEventArgs e)
     {
         bool focused = Clear.IsKeyboardFocusWithin;
         queue.ClearFinished();
-        // A disabled button cannot keep the focus; move it to the list instead of losing it.
-        if (focused && !Clear.IsEnabled) FocusRow(0);
+        // A hidden or disabled button cannot keep the focus; move it to the list instead of losing it.
+        if (focused && !(Clear.IsEffectivelyVisible && Clear.IsEnabled)) FocusRow(0);
     }
 
     private async void CancelClicked(object? sender, RoutedEventArgs e)
@@ -626,8 +676,8 @@ public partial class MainWindow : Window, IQueueSurface
         if (focused && !rows.Contains(job)) FocusRow(index);
     }
 
-    // The window's "Browser extension" button and Settings' "Browser extension…" (sender is then
-    // the Settings window, which owns the dialog): connect or disconnect each browser.
+    // Settings' "Browser extension…" (sender is the Settings window, which then owns the dialog):
+    // connect or disconnect each browser.
     private async void BrowserClicked(object? sender, RoutedEventArgs e)
     {
         if (!OperatingSystem.IsWindows() || analysis != null) return;
@@ -747,9 +797,6 @@ public partial class MainWindow : Window, IQueueSurface
 
     // ---- Updates: Downbender through Velopack, yt-dlp through EngineUpdater ---------------------
 
-    private const string CheckApp = "Check for updates", UpdateEngine = "Update yt-dlp", RestartApp = "Restart to update",
-        UpdateApp = "Update now";
-
     /// <summary>This build's version, for copies that Velopack did not install.</summary>
     internal static string AppVersion =>
         typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
@@ -766,7 +813,7 @@ public partial class MainWindow : Window, IQueueSurface
         if (appUpdates is { IsInstalled: true } app)
             _ = Task.Run(() => app.RunAutomaticChecksAsync(TimeSpan.FromSeconds(30), updates.Token));
         // yt-dlp: once a day. Automatic failures stay quiet and are retried within the hour; the
-        // version in use is always shown in Updates.
+        // version in use is always shown in Settings → Download engine.
         if (engineUpdates is { } engine)
             _ = Task.Run(() => engine.RunAutomaticChecksAsync(token: updates.Token));
     }
@@ -781,6 +828,8 @@ public partial class MainWindow : Window, IQueueSurface
         ShowNotice("Nightly couldn't launch or report its version. Stable is active.");
     }
 
+    // The macOS banners under the URL bar: "Updating Downbender" with its progress, "Downbender was
+    // updated" with RESTART, or "Downbender vX is available" with UPDATE and ×.
     private void RefreshUpdates()
     {
         var app = appUpdates;
@@ -791,13 +840,31 @@ public partial class MainWindow : Window, IQueueSurface
             && app is { State: AppUpdater.Phase.Available, AvailableVersion: { } found } && found != dismissedUpdate;
         bool ready = app is { IsReadyToApply: true } && !downloading && !available;
         UpdateBar.IsVisible = !closing && (downloading || ready && !updateLater || available);
-        RestartButton.IsVisible = ready;
+        UpdateProgressPanel.IsVisible = downloading;
+        UpdateDetail.IsVisible = RestartButton.IsVisible = ready;
         UpdateNowButton.IsVisible = available;
         LaterButton.IsVisible = ready || available;
-        if (downloading) UpdateText.Text = $"Downloading Downbender {app!.AvailableVersion}…  {app.Progress}%";
-        // Closing the window may only hide it in the tray: the update installs when Downbender quits.
-        else if (ready) UpdateText.Text = $"Downbender {app!.ReadyVersion} is ready  ·  It installs when you quit Downbender";
+        UpdateIcon.Data = ready ? Glyphs.CheckCircle : available ? Glyphs.DownSquare : Glyphs.DownCircle;
+        UpdateIcon.Foreground = (ready ? this.FindResource("Success") : this.FindResource("Cyan")) as Avalonia.Media.IBrush;
+        string? help = null;
+        if (downloading)
+        {
+            UpdateText.Text = "Updating Downbender";
+            int percent = Math.Clamp(app!.Progress, 0, 100);
+            UpdateProgress.Value = percent;
+            UpdatePercent.Text = $"{percent}%";
+            help = $"Downloading Downbender {app.AvailableVersion}";
+        }
+        else if (ready)
+        {
+            UpdateText.Text = "Downbender was updated";
+            // Closing the window may only hide it in the tray: the update installs when Downbender quits.
+            help = $"Downbender {app!.ReadyVersion} installs when you restart, or when you quit Downbender.";
+        }
         else if (available) UpdateText.Text = $"Downbender v{app!.AvailableVersion} is available";
+        ToolTip.SetTip(RestartButton, help);
+        AutomationProperties.SetHelpText(UpdateBar, help);
+        AutomationProperties.SetHelpText(RestartButton, help);
     }
 
     private void PreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -805,80 +872,45 @@ public partial class MainWindow : Window, IQueueSurface
         if (e.PropertyName == nameof(Preferences.AutoUpdate)) RefreshUpdates();
     }
 
-    // Two short lines: the dialog shows at most four.
-    internal string DescribeUpdates()
+    /// <summary>
+    /// What a check for a newer yt-dlp found, for the notice and Settings ("Update yt-dlp").
+    /// </summary>
+    internal static string EngineUpdateMessage(EngineUpdateResult result) => result.Status switch
     {
-        string version = appUpdates?.CurrentVersion ?? AppVersion;
-        string app = appUpdates switch
-        {
-            null or { IsInstalled: false } => $"Downbender {version}  ·  Updates need the installed app (Downbender-win-Setup.exe).",
-            { State: AppUpdater.Phase.Downloading } u => $"Downbender {version}  ·  Downloading {u.AvailableVersion} ({u.Progress}%)…",
-            { State: AppUpdater.Phase.Available } u => $"Downbender {version}  ·  {u.AvailableVersion} is available.",
-            { IsReadyToApply: true } u => $"Downbender {version}  ·  {u.ReadyVersion} is ready and installs when you quit Downbender.",
-            { State: AppUpdater.Phase.Checking } => $"Downbender {version}  ·  Checking for updates…",
-            { State: AppUpdater.Phase.Failed } => $"Downbender {version}  ·  The last update check failed.",
-            { State: AppUpdater.Phase.UpToDate } => $"Downbender {version} is up to date.",
-            _ => $"Downbender {version}  ·  Checks for updates once a day."
-        };
-        string engine = engineUpdates is { } e
-            ? $"yt-dlp {e.ActiveVersion ?? "(version not read yet)"}  ·  {(e.UsesUpdatedEngine ? "updated" : "bundled")}{Checked(e.LastChecked)}"
-            : "yt-dlp  ·  bundled with Downbender";
-        return app + "\n" + engine;
-    }
+        EngineUpdateStatus.Updated => $"yt-dlp is now version {result.ActiveVersion ?? result.LatestVersion}. New downloads use it.",
+        EngineUpdateStatus.UpToDate => $"yt-dlp {result.ActiveVersion} is the latest version.",
+        _ => $"yt-dlp was not updated. {result.Error} " + (result.ActiveVersion is string current
+            ? $"Downloads keep using version {current}." : "Downloads keep using the current version.")
+    };
 
-    private static string Checked(DateTimeOffset? at)
+    // Shown in the notice and, while it is open, in Settings beside "Update yt-dlp".
+    private void ReportEngine(string text, bool busy)
     {
-        if (at is not { } time) return "";
-        var local = time.ToLocalTime();
-        return local.Date == DateTime.Today
-            ? "  ·  checked today at " + local.ToString("t", CultureInfo.CurrentCulture)
-            : "  ·  checked " + local.ToString("d", CultureInfo.CurrentCulture);
-    }
-
-    private async void UpdatesClicked(object? sender, RoutedEventArgs e)
-    {
-        if (closing || analysis != null) return;
-        try
-        {
-            var actions = new List<string> { "Close" };
-            if (engineUpdates != null) actions.Add(UpdateEngine);
-            if (appUpdates is { IsInstalled: true } app)
-                actions.Add(app.State == AppUpdater.Phase.Available ? UpdateApp : app.IsReadyToApply ? RestartApp : CheckApp);
-            string? choice = await Modal(() => Prompts.Ask(this, "Updates", DescribeUpdates(), actions.Count - 1, [.. actions]));
-            switch (choice)
-            {
-                case UpdateEngine: await UpdateEngineAsync(); break;
-                case CheckApp: await CheckAppAsync(); break;
-                case UpdateApp: await DownloadUpdateAsync(); break;
-                case RestartApp: await RestartAsync(); break;
-            }
-        }
-        catch (Exception error) { ShowNotice(error.Message); }
+        if (text.Length > 0) ShowNotice(text);
+        settings?.ShowEngineUpdate(text, busy);
     }
 
     internal async Task UpdateEngineAsync()
     {
         if (engineUpdates is not { } engine || updatingEngine || closing) return;
         updatingEngine = true;
-        ShowNotice("Checking for a newer yt-dlp…");
+        ReportEngine("Checking for a newer yt-dlp…", busy: true);
         var progress = new Progress<double?>(fraction =>
         {
             if (updatingEngine && !closing)
-                ShowNotice(fraction is double value ? $"Downloading yt-dlp…  {(int)(value * 100)}%" : "Downloading yt-dlp…");
+                ReportEngine(fraction is double value ? $"Downloading yt-dlp…  {(int)(value * 100)}%" : "Downloading yt-dlp…", busy: true);
         });
         EngineUpdateResult result;
         // Off the UI thread: unpacking and verifying the new yt-dlp takes a moment.
         try { result = await Task.Run(() => engine.CheckAndUpdateAsync(manual: true, progress, updates.Token)); }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException)
+        {
+            settings?.ShowEngineUpdate("", busy: false);
+            return;
+        }
         finally { updatingEngine = false; }
         if (closing) return;
-        ShowNotice(result.Status switch
-        {
-            EngineUpdateStatus.Updated => $"yt-dlp is now version {result.ActiveVersion ?? result.LatestVersion}. New downloads use it.",
-            EngineUpdateStatus.UpToDate => $"yt-dlp {result.ActiveVersion} is the latest version.",
-            _ => $"yt-dlp was not updated. {result.Error} " + (result.ActiveVersion is string current
-                ? $"Downloads keep using version {current}." : "Downloads keep using the current version.")
-        });
+        ReportEngine(EngineUpdateMessage(result), busy: false);
     }
 
     internal async Task CheckAppAsync()
@@ -944,8 +976,8 @@ public partial class MainWindow : Window, IQueueSurface
     }
 
     /// <summary>
-    /// "Update" in the bar and "Update now" in Updates (macOS "Update now"): downloads the version a
-    /// check found; the bar then shows the download and offers the restart.
+    /// UPDATE in the banner and "Update now" in Settings (macOS "Update now"): downloads the version a
+    /// check found; the banner then shows the download and offers the restart.
     /// </summary>
     internal async Task DownloadUpdateAsync()
     {

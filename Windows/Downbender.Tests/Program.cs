@@ -51,6 +51,7 @@ internal static partial class Tests
                 await TestSurfaces();
                 await TestConnections();
                 await TestHardening();
+                await TestExtensionStatus();
                 await TestRenders(args.FirstOrDefault());
                 return true;
             }, CancellationToken.None).ContinueWith(run => run, TaskScheduler.Default).Unwrap();
@@ -78,7 +79,6 @@ internal static partial class Tests
         job.Progress = new(72, "72%  ·  23.47 MiB/s  ·  00:18");
         session.Jobs.Add(job);
         var window = new MainWindow(session, null);
-        window.FindControl<Button>("BrowserButton")!.IsVisible = true;
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var gate = window.OwnedWindows.Single();
@@ -92,10 +92,10 @@ internal static partial class Tests
         if (!string.IsNullOrEmpty(preview)) frame!.Save(preview);
         Check(window.FindControl<TextBlock>("ActiveCount")!.Text == "01", "Show the active count");
         Check(window.FindControl<ListBox>("Rows")!.ItemCount == 1, "Show the persisted queue");
-        var pause = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Pause");
+        var pause = window.GetVisualDescendants().OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Pause");
         pause.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        Check(job.IsPaused && pause.Content as string == "Resume", "Refresh the row after a pause");
+        Check(job.IsPaused && ToolTip.GetTip(pause) as string == "Resume", "Refresh the row after a pause");
         window.FindControl<TextBox>("Address")!.Text = "file:///private";
         window.FindControl<Button>("Execute")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(window.FindControl<TextBlock>("Message")!.Text!.Contains("HTTPS"), "Reject invalid input in the window");

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -144,7 +145,11 @@ internal static partial class Tests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var text = Control<TextBlock>(window, "UpdateText");
-        Check(app.ReadyVersion == "1.10.0" && text.Text == "Downbender 1.10.0 is ready  ·  It installs when you quit Downbender",
+        var restartButton = Control<Button>(window, "RestartButton");
+        string ReadyHelp() => AutomationProperties.GetHelpText(restartButton) ?? "";
+        Check(app.ReadyVersion == "1.10.0" && text.Text == "Downbender was updated"
+            && ReadyHelp() == "Downbender 1.10.0 installs when you restart, or when you quit Downbender."
+            && ToolTip.GetTip(restartButton) as string == ReadyHelp(),
             "Say an update installs when Downbender quits, since closing the window may only hide it");
         Check(((IQueueSurface)window).UpdateReady
             && TrayMenu.Build([], null, updateReady: true).SkipWhile(e => e.Command != TrayCommand.Restart).Select(e => e.Command)
@@ -182,11 +187,10 @@ internal static partial class Tests
         Dispatcher.UIThread.RunJobs();
         Check(app is { ReadyVersion: "1.10.0", AvailableVersion: "1.11.0" } && text.Text == "Downbender v1.11.0 is available"
             && Control<Button>(window, "UpdateNowButton").IsVisible && !Control<Button>(window, "RestartButton").IsVisible
-            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.11.0 is available.")
             && settings.FindControl<TextBlock>("UpdateDetail")!.Text == "Downbender v1.9.1 → v1.11.0" && (string?)action.Content == "Update now",
             "Offer a newer version found while an older one waits, instead of calling it ready");
         Click(Control<Button>(window, "LaterButton"));
-        Check(text.Text == "Downbender 1.10.0 is ready  ·  It installs when you quit Downbender"
+        Check(text.Text == "Downbender was updated" && ReadyHelp().StartsWith("Downbender 1.10.0 installs")
             && Control<Button>(window, "RestartButton").IsVisible, "Name the downloaded version, not the found one, in the ready text");
         settings.Close();
         Close(window);

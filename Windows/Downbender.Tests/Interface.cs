@@ -36,8 +36,14 @@ internal static partial class Tests
 
     private static T Control<T>(Window window, string name) where T : Control => window.FindControl<T>(name)!;
 
+    // A button by its text, or by the tooltip of an icon button (the queue rows' Pause, Resume, Retry…).
     private static Button ButtonIn(Visual root, string text) =>
-        root.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == text && b.IsEffectivelyVisible);
+        root.GetVisualDescendants().OfType<Button>().First(b => (b.Content as string == text || ToolTip.GetTip(b) as string == text)
+            && b.IsEffectivelyVisible);
+
+    /// <summary>The row button of <paramref name="job"/> whose tooltip is <paramref name="tip"/> (Pause, Resume, Remove from list…).</summary>
+    private static Button RowButton(Visual root, Download job, string tip) =>
+        root.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == tip && b.DataContext == job);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -198,11 +204,13 @@ internal static partial class Tests
             Check(DialogTitle(window) == "Unencrypted link", "Ask before checking an HTTP link");
             Click(ButtonIn(window.OwnedWindows.Single(), "Continue"));
             await Settle();
-            var buttons = new[] { "FolderButton", "UpdatesButton", "BrowserButton", "CancelAll", "RestartButton" }
+            // Settings holds what the window's Browser extension and Updates buttons did; the gear waits too.
+            var buttons = new[] { "FolderButton", "SettingsButton", "CancelAll", "RestartButton" }
                 .Select(name => Control<Button>(window, name)).ToList();
             Check(window.OwnedWindows.Count == 0 && NoticeText(window) == "Checking 127.0.0.1…"
                 && buttons.All(b => !b.IsEffectivelyEnabled), "Disable the buttons that open dialogs while a link is checked");
-            foreach (var button in buttons.Take(4)) Click(button);
+            foreach (var button in buttons.Take(3)) Click(button);
+            window.KeyPress(Key.OemComma, RawInputModifiers.Control, PhysicalKey.Comma, ",");
             await Settle();
             Check(window.OwnedWindows.Count == 0, "Open no other dialog while a link is checked");
 
@@ -234,9 +242,9 @@ internal static partial class Tests
         Check(window.FocusManager?.GetFocusedElement() == resume && Control<ListBox>(window, "Rows").ItemCount == 4,
             "Keep the keyboard focus when a new download arrives");
 
-        var remove = window.GetVisualDescendants().OfType<Button>()
-            .First(b => b.Content as string == "Remove" && b.DataContext == session.Jobs[1]);
-        Check(AutomationProperties.GetName(remove) == "Remove: Second", "Name row buttons after their download");
+        var remove = RowButton(window, session.Jobs[1], "Remove from list");
+        Check(AutomationProperties.GetName(remove) == "Remove: Second" && AutomationProperties.GetName(resume) == "Resume: First",
+            "Name row buttons after their download");
         var item = Control<ListBox>(window, "Rows").ContainerFromIndex(0)!;
         Check(AutomationProperties.GetName(item) == "First, Paused", "Name each row by title and state");
         remove.Focus(NavigationMethod.Tab);

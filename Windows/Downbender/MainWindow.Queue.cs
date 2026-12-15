@@ -66,20 +66,29 @@ public partial class MainWindow
 
     // ---- Filters ----------------------------------------------------------------------------------
 
+    // The same four filters live in the summary rail and in the compact bar of narrow windows;
+    // both show the counts and the selection of the one filter set.
     private void RefreshFilters()
     {
-        foreach (var (toggle, count, name) in new[]
+        foreach (var (toggle, count, chip, chipText, name, shortName) in new[]
                  {
-                     (ActiveFilter, ActiveCount, "Active"), (PausedFilter, PausedCount, "Paused"),
-                     (CompleteFilter, CompleteCount, "Complete"), (FailedFilter, FailedCount, "Failed")
+                     (ActiveFilter, ActiveCount, ActiveChip, ActiveChipText, "Active", "ACTIVE"),
+                     (PausedFilter, PausedCount, PausedChip, PausedChipText, "Paused", "PAUSED"),
+                     (CompleteFilter, CompleteCount, CompleteChip, CompleteChipText, "Complete", "DONE"),
+                     (FailedFilter, FailedCount, FailedChip, FailedChipText, "Failed", "FAILED")
                  })
         {
             var filter = (QueueFilter)toggle.Tag!;
             int value = session.Jobs.Count(job => filter.Matches(job));
             count.Text = value.ToString("00");
+            chipText.Text = $"{shortName} {value:00}";
             AutomationProperties.SetName(toggle, $"{name}: {value}");
+            AutomationProperties.SetName(chip, $"{name}: {value}");
+            bool on = filters.Contains(filter);
+            if (toggle.IsChecked != on) toggle.IsChecked = on;
+            if (chip.IsChecked != on) chip.IsChecked = on;
         }
-        ResetFilters.IsVisible = filters.Count > 0;
+        ResetFilters.IsVisible = ResetFiltersCompact.IsVisible = filters.Count > 0;
     }
 
     private void FilterChanged(object? sender, RoutedEventArgs e)
@@ -91,9 +100,9 @@ public partial class MainWindow
 
     private void ResetFiltersClicked(object? sender, RoutedEventArgs e)
     {
-        bool focused = ResetFilters.IsKeyboardFocusWithin || ResetFiltersEmpty.IsKeyboardFocusWithin;
+        bool focused = ResetFilters.IsKeyboardFocusWithin || ResetFiltersCompact.IsKeyboardFocusWithin
+            || ResetFiltersEmpty.IsKeyboardFocusWithin;
         filters.Clear();
-        foreach (var toggle in new[] { ActiveFilter, PausedFilter, CompleteFilter, FailedFilter }) toggle.IsChecked = false;
         Refresh();
         // The reset buttons disappear; keep the keyboard in the list.
         if (focused) FocusRow(0);
@@ -185,14 +194,18 @@ public partial class MainWindow
         // Like the other dialogs, Settings waits while a link is checked (it could change the folder).
         if (analysis != null) return;
         var window = settings = new SettingsWindow(preferences, session, engineUpdates, appUpdates);
+        // Simultaneous downloads and the folder are edited only here, as in macOS Settings → General.
         window.SessionChanged += () =>
         {
-            Limit.SelectedItem = session.Parallelism;
             queue.Pump();
             Refresh();
         };
         window.BrowserExtensionRequested += () => BrowserClicked(window, new RoutedEventArgs());
         window.RestartRequested += () => RestartClicked(window, new RoutedEventArgs());
+        // The update actions run here, so the banner, the notices and a dismissed version follow them.
+        window.AppCheckRequested += () => _ = RunAsync(CheckAppAsync);
+        window.AppDownloadRequested += () => _ = RunAsync(DownloadUpdateAsync);
+        window.EngineUpdateRequested += () => _ = RunAsync(UpdateEngineAsync);
         window.Closed += (_, _) =>
         {
             if (settings == window) settings = null;
@@ -200,6 +213,12 @@ public partial class MainWindow
         };
         window.Show(this);
         if (section != SettingsSection.General) window.Reveal(section);
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try { await action(); }
+        catch (Exception error) { ShowNotice(error.Message); }
     }
 
     // ---- Rows: click, drag a file out, drag to reorder ---------------------------------------------
@@ -682,6 +701,6 @@ public partial class MainWindow
         var cards = targets.Where(j => j.NeedsAnalysis && session.Jobs.Contains(j)).ToList();
         if (cards.Count > 0) RetryAnalysis(cards, channel);
         // The batch buttons disappear with the failures; keep the keyboard in the list.
-        if (focused && !RetryStable.IsVisible) FocusRow(0);
+        if (focused && !RetryStable.IsEffectivelyVisible) FocusRow(0);
     }
 }

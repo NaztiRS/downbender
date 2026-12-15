@@ -110,7 +110,10 @@ public static class BrowserBridge
             foreach (var browser in Legacy) Connect(browser, registry, manifest, executable);
     }
 
-    /// <summary>True when <paramref name="browser"/> finds Downbender's manifest under its own key.</summary>
+    /// <summary>
+    /// True when <paramref name="browser"/> finds Downbender's manifest under its own key. That is
+    /// only the registration: whether the extension uses it is <see cref="Status(ExtensionBrowser)"/>.
+    /// </summary>
     [SupportedOSPlatform("windows")]
     public static bool IsConnected(ExtensionBrowser browser) => IsConnected(browser, new CurrentUserRegistry(), Manifest);
 
@@ -150,8 +153,14 @@ public static class BrowserBridge
 
     internal static void Connect(ExtensionBrowser browser, IHostRegistry registry, string manifest, string? executable)
     {
+        var before = Supported.Select(b => b.Id).Where(b => !IsRegistered(b, registry, manifest)).ToList();
         WriteManifest(manifest, executable);
         foreach (string folder in Info(browser).Keys) registry.Set(Key(folder), manifest);
+        // Browsers set up from scratch, the ones that now reach Downbender through these keys
+        // included, wait for the extension again whatever an earlier setup heard. A browser that was
+        // registered already (this copy connecting it again) keeps what it heard.
+        var fresh = before.Where(b => IsRegistered(b, registry, manifest)).ToList();
+        if (fresh.Count > 0) ExtensionSignals.Beside(manifest).SetUp(fresh, DateTimeOffset.UtcNow);
     }
 
     /// <summary>
@@ -165,7 +174,104 @@ public static class BrowserBridge
     {
         foreach (string folder in Info(browser).Keys)
             if (string.Equals(registry.Get(Key(folder)), manifest, StringComparison.OrdinalIgnoreCase)) registry.Delete(Key(folder));
-        if (!Supported.Any(b => IsConnected(b.Id, registry, manifest))) File.Delete(manifest);
+        bool left = Supported.Any(b => IsConnected(b.Id, registry, manifest));
+        if (!left) File.Delete(manifest);
+        // What the extension said in this browser, and in any other that no longer reaches
+        // Downbender, is forgotten; all of it with the last registration. A note that survives
+        // (a locked file) is harmless: setting a browser up again starts it over.
+        var gone = Supported.Select(b => b.Id).Where(b => b == browser || !IsRegistered(b, registry, manifest))
+            .Select(b => ExtensionSignals.KeyOf(b)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try { ExtensionSignals.Beside(manifest).Forget((key, _) => !left || gone.Contains(key)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Not set up when no registration reaches Downbender from <paramref name="browser"/>; Waiting
+    /// when one does, its own or another browser's (see <see cref="ConnectedThrough(ExtensionBrowser)"/>),
+    /// but Downbender Companion has not reached this copy from that browser since it was set up;
+    /// Connected once it has (it says so on install, on every browser start and with each link).
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static ExtensionStatus Status(ExtensionBrowser browser) => Status(browser, new CurrentUserRegistry(), Manifest);
+
+    internal static ExtensionStatus Status(ExtensionBrowser browser, IHostRegistry registry, string manifest) =>
+        !IsRegistered(browser, registry, manifest) ? ExtensionStatus.NotSetUp
+        : Heard(ExtensionSignals.Beside(manifest).Get(browser), manifest) != null ? ExtensionStatus.Connected
+        : ExtensionStatus.Waiting;
+
+    /// <summary>
+    /// When the extension last reached this copy from a browser Downbender could not identify, if
+    /// that was after <paramref name="browser"/> was set up; null otherwise.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static DateTimeOffset? HeardUnidentified(ExtensionBrowser browser) => HeardUnidentified(browser, Manifest);
+
+    internal static DateTimeOffset? HeardUnidentified(ExtensionBrowser browser, string manifest)
+    {
+        var all = ExtensionSignals.Beside(manifest).Read();
+        if (Heard(all.GetValueOrDefault(ExtensionSignals.Unidentified), manifest) is not { } seen) return null;
+        return all.GetValueOrDefault(ExtensionSignals.KeyOf(browser))?.SetUp is { } setUp && seen < setUp ? null : seen;
+    }
+
+    private static bool IsRegistered(ExtensionBrowser browser, IHostRegistry registry, string manifest) =>
+        IsConnected(browser, registry, manifest) || ConnectedThrough(browser, registry, manifest) != null;
+
+    // A note counts only when the program that took it is the one the browsers start now: after
+    // this copy takes over another one's registration, the extension has to speak again.
+    private static DateTimeOffset? Heard(ExtensionSighting? sighting, string manifest) =>
+        sighting is { Seen: { } seen, Program: { } program } && RegisteredPath(manifest) is { } registered && SamePath(program, registered)
+            ? seen : null;
+
+    private static bool SamePath(string first, string second)
+    {
+        try { return string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+    }
+
+    internal static bool IsInside(string path, string folder)
+    {
+        try
+        {
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+    }
+
+    /// <summary>
+    /// The folder an uninstall removes: Velopack's install folder (…\NaztiRS.Downbender, which holds
+    /// Update.exe) for a program in its "current" folder, otherwise the program's own folder.
+    /// </summary>
+    internal static string InstallFolder(string programFolder, Func<string, bool> exists)
+    {
+        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(programFolder));
+        return Path.GetFileName(folder).Equals("current", StringComparison.OrdinalIgnoreCase)
+            && Path.GetDirectoryName(folder) is { } root && exists(Path.Combine(root, "Update.exe"))
+            ? root : folder;
+    }
+
+    /// <summary>
+    /// While the copy in <paramref name="folder"/> is uninstalled: the browser registration goes when
+    /// it starts this copy, a program inside that folder or one that no longer exists (an older or
+    /// deleted copy), and with it every note of the extension. A registration that starts another
+    /// existing copy stays; only the notes taken by programs that are going are forgotten.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static void Uninstall(string folder) => Uninstall(folder, new CurrentUserRegistry(), Manifest, Environment.ProcessPath, File.Exists);
+
+    /// <returns>True when the registration was removed.</returns>
+    internal static bool Uninstall(string folder, IHostRegistry registry, string manifest, string? executable, Func<string, bool> exists)
+    {
+        bool Going(string? program) => program == null || !exists(program) || IsInside(program, folder)
+            || (executable != null && SamePath(program, executable));
+        // Without a manifest no copy uses the keys that still point at it.
+        if (!File.Exists(manifest) || Going(RegisteredPath(manifest)))
+        {
+            Register(false, registry, manifest, executable);
+            return true;
+        }
+        ExtensionSignals.Beside(manifest).Forget((_, sighting) => sighting.Program is { } program && Going(program));
+        return false;
     }
 
     private static void WriteManifest(string manifest, string? executable)
@@ -295,16 +401,40 @@ public static class BrowserBridge
         token.ThrowIfCancellationRequested();
     }
 
-    public static async Task RunHostAsync(Stream input, Stream output, string? pipeName = null)
+    /// <summary>
+    /// The native host: answers one message from the extension. When a browser started this process,
+    /// "extension-installed" and each valid link are also noted for that browser (see
+    /// <see cref="Status(ExtensionBrowser)"/>).
+    /// </summary>
+    public static Task RunHostAsync(Stream input, Stream output, string? pipeName = null) =>
+        RunHostAsync(input, output, pipeName, HostCallOf(Environment.GetCommandLineArgs()));
+
+    /// <summary>
+    /// What a host started by a browser notes: Chrome, Brave, Edge and Chromium start it with the
+    /// extension's origin, then --parent-window, as its arguments. Null for any other process.
+    /// </summary>
+    internal static HostCall? HostCallOf(string[] arguments) => arguments is [_, Origin, ..]
+        ? new(() => OperatingSystem.IsWindows() ? BrowserCaller.Identify(arguments, new WindowsProcessLookup()) : null,
+            Environment.ProcessPath, ExtensionSignals.Beside(Manifest))
+        : null;
+
+    internal static async Task RunHostAsync(Stream input, Stream output, string? pipeName, HostCall? call)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         object reply;
+        var noted = Task.CompletedTask;
         try
         {
             var request = await ReadAsync(input, timeout.Token);
-            if (request.Command == "extension-installed") reply = new { ok = true };
+            if (request.Command == "extension-installed")
+            {
+                noted = Note(call);
+                reply = new { ok = true };
+            }
             else if (request.Command == "enqueue" && Uri.TryCreate(request.Url, UriKind.Absolute, out var url) && Links.IsWeb(url))
             {
+                // Also when the window is closed: the extension did reach this copy.
+                noted = Note(call);
                 using var pipe = new NamedPipeClientStream(".", pipeName ?? PipeName, PipeDirection.InOut,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.ConnectAsync(1500, timeout.Token);
@@ -321,7 +451,21 @@ public static class BrowserBridge
         }
         catch (Exception) { reply = new { ok = false, message = "Open Downbender and try again." }; }
         await WriteAsync(output, reply, CancellationToken.None);
+        // The browser has its answer; give the note a moment to land before this process ends.
+        try { await noted.WaitAsync(TimeSpan.FromSeconds(1)); }
+        catch (TimeoutException) { }
     }
+
+    // Off the answer's path: finding the browser or a slow, locked file never delays the reply, and
+    // a failure only loses the note. A browser it cannot tell is noted as unidentified.
+    private static Task Note(HostCall? call) => call == null ? Task.CompletedTask : Task.Run(() =>
+    {
+        ExtensionBrowser? browser = null;
+        try { browser = call.Browser(); }
+        catch (Exception) { }
+        try { call.Signals.Heard(browser, call.Program, DateTimeOffset.UtcNow); }
+        catch (Exception) { }
+    });
 
     // `confirmed: false` keeps older extensions from saying "Added"; `review: true` tells newer
     // ones that the link waits for the user's choice in the window. The macOS host sends

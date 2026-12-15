@@ -2,17 +2,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Downbender.App" RequestedThemeVariant="Dark">
   <Application.Resources>
-    <SolidColorBrush x:Key="Cyan">#80DBF8</SolidColorBrush>
-    <SolidColorBrush x:Key="Line">#303135</SolidColorBrush>
-    <SolidColorBrush x:Key="Muted">#ABABB2</SolidColorBrush>
+    <!-- The macOS Theme (Sources/downbender/Theme.swift): a flat, developer-tool palette. -->
+    <SolidColorBrush x:Key="Canvas">#080808</SolidColorBrush>
+    <SolidColorBrush x:Key="Surface">#111111</SolidColorBrush>
+    <SolidColorBrush x:Key="Raised">#171717</SolidColorBrush>
+    <SolidColorBrush x:Key="Line">#292929</SolidColorBrush>
+    <SolidColorBrush x:Key="LineStrong">#454545</SolidColorBrush>
+    <SolidColorBrush x:Key="Ink">#F4F4F4</SolidColorBrush>
+    <SolidColorBrush x:Key="Muted">#898989</SolidColorBrush>
+    <SolidColorBrush x:Key="Cyan">#66D9FF</SolidColorBrush>
+    <SolidColorBrush x:Key="Nightly">#B493FF</SolidColorBrush>
+    <SolidColorBrush x:Key="Success">#67D391</SolidColorBrush>
+    <SolidColorBrush x:Key="Warning">#F1BA62</SolidColorBrush>
+    <SolidColorBrush x:Key="Danger">#FF6B6B</SolidColorBrush>
     <FontFamily x:Key="Mono">Consolas, Menlo, monospace</FontFamily>
-    <Color x:Key="SystemAccentColor">#80DBF8</Color>
+    <Color x:Key="SystemAccentColor">#66D9FF</Color>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
     <Style Selector="Window">
-      <Setter Property="Background" Value="#0C0C0E"/>
-      <Setter Property="Foreground" Value="#F3F4F6"/>
+      <Setter Property="Background" Value="#080808"/>
+      <Setter Property="Foreground" Value="#F4F4F4"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Icon" Value="/App.ico"/>
     </Style>
@@ -29,19 +39,19 @@
     </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{StaticResource Cyan}"/>
-      <Setter Property="Foreground" Value="#0C2028"/>
+      <Setter Property="Foreground" Value="#081A22"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#B3EBFF"/>
-      <Setter Property="Foreground" Value="#0C2028"/>
+      <Setter Property="Background" Value="#9BE6FF"/>
+      <Setter Property="Foreground" Value="#081A22"/>
     </Style>
     <Style Selector="Button.toolbar">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style Selector="Button.danger">
-      <Setter Property="Foreground" Value="#FF827C"/>
+      <Setter Property="Foreground" Value="{StaticResource Danger}"/>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="6"/>

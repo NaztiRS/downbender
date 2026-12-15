@@ -254,10 +254,17 @@
           <StackPanel Spacing="2">
             <TextBlock x:Name="EngineUsing" FontSize="12" FontWeight="SemiBold"/>
             <TextBlock Classes="note" x:Name="EngineVersions"/>
+            <TextBlock Classes="note" x:Name="EngineChecked" IsVisible="False"/>
             <TextBlock Classes="note" Text="Stable always remains available offline. Nightly may fix recent site changes sooner."/>
           </StackPanel>
-          <Button x:Name="LatestFixes" Content="Try latest fixes" HorizontalAlignment="Left"
-                  AutomationProperties.HelpText="Downloads, verifies, and selects the latest official yt-dlp nightly"/>
+          <WrapPanel>
+            <Button x:Name="LatestFixes" Content="Try latest fixes" Margin="0,0,8,0"
+                    AutomationProperties.HelpText="Downloads, verifies, and selects the latest official yt-dlp nightly"/>
+            <!-- Stable updates itself once a day; this checks now (formerly the window's Updates button). -->
+            <Button x:Name="UpdateEngine" Content="Update yt-dlp"
+                    AutomationProperties.HelpText="Checks for a newer stable yt-dlp and installs it for new downloads"/>
+          </WrapPanel>
+          <TextBlock Classes="note" x:Name="EngineUpdateNote" IsVisible="False" AutomationProperties.LiveSetting="Polite"/>
           <StackPanel x:Name="EngineProgressPanel" Spacing="8" IsVisible="False">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="caption" Text="Installing latest fixes"/>

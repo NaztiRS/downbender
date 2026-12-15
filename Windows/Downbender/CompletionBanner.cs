@@ -23,7 +23,7 @@ internal sealed class CompletionBanner : Border
     private readonly TextBlock heading = new() { FontWeight = FontWeight.SemiBold, FontSize = 14 };
     private readonly TextBlock title = new()
     {
-        FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#ABABB2")), TextTrimming = TextTrimming.CharacterEllipsis,
+        FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#898989")), TextTrimming = TextTrimming.CharacterEllipsis,
         MaxLines = 1
     };
     private readonly Button action = new() { Padding = new Thickness(12, 5), VerticalAlignment = VerticalAlignment.Center };
@@ -48,8 +48,8 @@ internal sealed class CompletionBanner : Border
         VerticalAlignment = VerticalAlignment.Bottom;
         Padding = new Thickness(14, 10);
         CornerRadius = new CornerRadius(12);
-        Background = new SolidColorBrush(Color.Parse("#1B1B20"));
-        BorderBrush = new SolidColorBrush(Color.Parse("#303135"));
+        Background = new SolidColorBrush(Color.Parse("#171717"));
+        BorderBrush = new SolidColorBrush(Color.Parse("#292929"));
         BorderThickness = new Thickness(1);
         BoxShadow = BoxShadows.Parse("0 5 12 0 #47000000");
         AutomationProperties.SetName(dismiss, "Dismiss notification");
@@ -103,7 +103,7 @@ internal sealed class CompletionBanner : Border
         ToolTip.SetTip(title, notice.Title);
         action.Content = notice.ActionTitle;
         symbol.Data = Geometry.Parse(notice.Success ? Check : Warning);
-        symbol.Foreground = new SolidColorBrush(Color.Parse(notice.Success ? "#77D897" : "#F7A35C"));
+        symbol.Foreground = new SolidColorBrush(Color.Parse(notice.Success ? "#67D391" : "#F7A35C"));
         AutomationProperties.SetName(this, $"{notice.Heading}: {notice.Title}");
         IsVisible = true;
         if (list != null) list.Padding = new Thickness(0, 0, 0, Room);

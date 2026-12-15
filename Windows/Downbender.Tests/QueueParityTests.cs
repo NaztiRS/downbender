@@ -430,7 +430,7 @@ internal static partial class Tests
         var second = ParityJob("second", TransferState.Paused);
         var session = ParitySession(first, second);
         var window = Open(session);
-        var resume = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Resume" && b.DataContext == second);
+        var resume = RowButton(window, second, "Resume");
         resume.Focus(NavigationMethod.Tab);
         window.KeyPress(Key.Up, RawInputModifiers.Alt, PhysicalKey.ArrowUp, null);
         await Settle();
@@ -442,8 +442,7 @@ internal static partial class Tests
             "Find where a dragged row lands");
         Control<ToggleButton>(window, "PausedFilter").IsChecked = true;
         Dispatcher.UIThread.RunJobs();
-        window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Resume" && b.DataContext == second)
-            .Focus(NavigationMethod.Tab);
+        RowButton(window, second, "Resume").Focus(NavigationMethod.Tab);
         window.KeyPress(Key.Down, RawInputModifiers.Alt, PhysicalKey.ArrowDown, null);
         await Settle();
         Check(session.Jobs[0] == second && NoticeText(window).Contains("Reset the filters"), "Explain that a filtered list keeps its order");

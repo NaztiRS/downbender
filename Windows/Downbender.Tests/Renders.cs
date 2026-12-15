@@ -5,17 +5,20 @@ using Avalonia.VisualTree;
 using Downbender;
 using Downbender.Core;
 
-// Headless renders of the windows that changed with the macOS parity work: the queue with its
-// filters, completion banner, update bar and notice, Settings, the browser extension dialog, the
-// format and playlist choosers and the error sheet. Given a preview path, the runner saves each
-// beside it (preview-queue.png, preview-settings.png…) so the layout can be looked at.
+// Headless renders of the windows that changed with the macOS parity work: the empty queue, the
+// queue with its rail, actions bar and filters, a narrow window with the compact bar, the update
+// banners, completion banner and notice, Settings, the browser extension dialog, the format and
+// playlist choosers and the error sheet. Given a preview path, the runner saves each beside it
+// (preview-empty.png, preview-queue.png, preview-narrow.png…) so the layout can be looked at.
 internal static partial class Tests
 {
     private static async Task TestRenders(string? preview)
     {
         try
         {
+            RenderEmpty(preview);
             await RenderQueue(preview);
+            await RenderReady(preview);
             await RenderDialogs(preview);
         }
         finally
@@ -65,6 +68,20 @@ internal static partial class Tests
         return app;
     }
 
+    // macOS emptyState: no sidebar, the animated mark and QUEUE_EMPTY / Nothing here yet.
+    private static void RenderEmpty(string? preview)
+    {
+        var window = Open(new Session { Accepted = true, Folder = Root });
+        Check(Control<StackPanel>(window, "Empty").IsVisible && !Control<Grid>(window, "QueueArea").IsVisible
+            && !Control<Border>(window, "Rail").IsEffectivelyVisible && Control<Panel>(window, "Mark").Classes.Contains("playing"),
+            "An empty queue shows the animated mark without the sidebar");
+        Snapshot(window, preview, "empty", "Render the empty queue");
+        window.Hide();
+        Dispatcher.UIThread.RunJobs();
+        Check(!Control<Panel>(window, "Mark").Classes.Contains("playing"), "The mark stops moving while the window is hidden");
+        Close(window);
+    }
+
     private static async Task RenderQueue(string? preview)
     {
         var session = new Session { Accepted = true, Folder = Root };
@@ -96,6 +113,45 @@ internal static partial class Tests
         Opened.Add(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
+        // The queue as on macOS, without the found update: rail, actions bar, header and rows.
+        Click(Control<Button>(window, "LaterButton"));
+        Dispatcher.UIThread.RunJobs();
+        var rows = Control<ListBox>(window, "Rows");
+        Check(Control<Border>(window, "Rail").IsEffectivelyVisible && !Control<Border>(window, "CompactBar").IsVisible
+            && Control<Border>(window, "ActionsBar").IsVisible && Control<StackPanel>(window, "BatchLine").IsVisible
+            && Control<StackPanel>(window, "CleanupLine").IsVisible && Control<Button>(window, "RetryStable").IsVisible
+            && Control<TextBlock>(window, "Total").Text == "07" && Control<TextBlock>(window, "TotalLabel").Text == "jobs total"
+            && !Control<Border>(window, "UpdateBar").IsVisible, "Show the summary rail and both lines of queue actions");
+        var active = session.Jobs[0];
+        Check(active is { StateLabel: "ACTIVE", SourceLabel: "YOUTUBE.COM / MEDIA", Chip: "1080p", StatusLine: "62% · 8.31 MiB/s · 00:41" }
+            && session.Jobs[2].StatusLine == "Paused · 30%" && done.StatusLine == "Done · 1080p · MP4"
+            && failed is { StateLabel: "FAILED", SourceLabel: "YOUTUBE.COM / MEDIA / STABLE", ShowsBar: false }
+            && card is { StateLabel: "ANALYSIS_ERROR", Chip: "" } && rows.ItemCount == 7,
+            "Describe each row as macOS does: state, source, chip and status line");
+        Snapshot(window, preview, "queue", "Render the queue with the rail, the actions bar and rows in every state");
+
+        // Under 780 px the rail gives way to the compact summary bar.
+        window.Width = 700;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Check(!Control<Border>(window, "Rail").IsVisible && Control<Border>(window, "CompactBar").IsVisible
+            && Control<TextBlock>(window, "CompactTotal").Text == "QUEUE 07" && Control<TextBlock>(window, "FailedChipText").Text == "FAILED 02",
+            "Replace the rail with the compact summary bar in a narrow window");
+        Control<Avalonia.Controls.Primitives.ToggleButton>(window, "PausedChip").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Check(rows.ItemCount == 1 && Control<Avalonia.Controls.Primitives.ToggleButton>(window, "PausedFilter").IsChecked == true
+            && Control<Button>(window, "ResetFiltersCompact").IsVisible, "The compact filters and the rail share one selection");
+        Snapshot(window, preview, "narrow", "Render a narrow window with the compact summary bar and a filter on");
+        Click(Control<Button>(window, "ResetFiltersCompact"));
+        window.Width = 990;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Check(rows.ItemCount == 7 && Control<Border>(window, "Rail").IsVisible && !Control<Border>(window, "CompactBar").IsVisible,
+            "Bring the rail back when the window is wide again");
+
+        await window.CheckAppAsync();
         var surfaces = new Surfaces(window, session, preferences, system: false);
         window.OnFinished(done);
         window.ShowNotice("New links were added to the box. Press Enter to review them.");
@@ -103,7 +159,7 @@ internal static partial class Tests
         Check(app.State == AppUpdater.Phase.Available && Control<Border>(window, "UpdateBar").IsVisible
             && Control<TextBlock>(window, "UpdateText").Text == "Downbender v1.10.0 is available" && surfaces.Banner?.IsVisible == true,
             "Show the completion banner, the found update and a notice together");
-        Snapshot(window, preview, "queue", "Render the queue with the banner, the update bar and a notice");
+        Snapshot(window, preview, "queue-update", "Render the queue with the found update, the completion banner and a notice");
 
         Control<Avalonia.Controls.Primitives.ToggleButton>(window, "CompleteFilter").IsChecked = true;
         Control<Avalonia.Controls.Primitives.ToggleButton>(window, "FailedFilter").IsChecked = true;
@@ -112,6 +168,25 @@ internal static partial class Tests
             "Filter the rendered queue to complete and failed items");
         Snapshot(window, preview, "queue-filtered", "Render the queue filtered to complete and failed items");
         surfaces.Dispose();
+        Close(window);
+    }
+
+    // A downloaded update waiting for the restart, over a short queue (the macOS "Downbender was updated" banner).
+    private static async Task RenderReady(string? preview)
+    {
+        var app = InstalledApp("render-ready", new AppFeed { Version = "1.10.0" });
+        await app.DownloadAvailableAsync();
+        var session = new Session { Accepted = true, Folder = Root };
+        var job = RenderJob("Demo Video", TransferState.Active, new(Output.Video, 1080), 72, "72%  ·  23.47MiB/s  ·  00:18");
+        session.Jobs.Add(job);
+        var window = new MainWindow(session, null, null, app, null, new Preferences());
+        Opened.Add(window);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Check(Control<TextBlock>(window, "UpdateText").Text == "Downbender was updated" && Control<Button>(window, "RestartButton").IsVisible
+            && !Control<StackPanel>(window, "CleanupLine").IsVisible && Control<StackPanel>(window, "BatchLine").IsVisible,
+            "Offer the restart under the URL bar, with only the batch line of queue actions");
+        Snapshot(window, preview, "update-ready", "Render the restart banner under the URL bar");
         Close(window);
     }
 
@@ -125,6 +200,23 @@ internal static partial class Tests
         settings.Show(window);
         Dispatcher.UIThread.RunJobs();
         Snapshot(settings, preview, "settings", "Render Settings");
+        settings.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        // With a yt-dlp engine: "Update yt-dlp" (formerly the window's Updates button) and its outcome.
+        string engineRoot = Path.Combine(Root, "render-engine");
+        var engineFeed = new EngineFeed();
+        var engine = UpdaterEngine(UpdaterBundled(engineRoot, "2026.12.12"), engineRoot, engineFeed,
+            new UpdaterClock { Now = DateTimeOffset.UtcNow });
+        engineFeed.Publish("2026.12.12", UpdaterEngineZip("2026.12.12"));
+        settings = new SettingsWindow(preferences, session, engine, null);
+        settings.Show(window);
+        Dispatcher.UIThread.RunJobs();
+        settings.Reveal(SettingsSection.Engine);
+        Click(settings.FindControl<Button>("UpdateEngine")!);
+        Check(await Until(() => settings.FindControl<TextBlock>("EngineUpdateNote")!.Text == "yt-dlp 2026.12.12 is the latest version.")
+            && settings.FindControl<TextBlock>("EngineChecked")!.Text!.StartsWith("Checked for updates today at"),
+            "Update yt-dlp from Settings when nothing handles it in a window");
         settings.Reveal(SettingsSection.Engine);
         Dispatcher.UIThread.RunJobs();
         Snapshot(settings, preview, "settings-engine", "Render Settings scrolled to the download engine");
