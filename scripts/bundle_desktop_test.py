@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
 import stat
 import tarfile
@@ -307,7 +308,9 @@ class LinuxTests(unittest.TestCase):
             bundle.fetch = saved
         for name in ["yt-dlp", "deno", "ffmpeg", "ffprobe"]:
             self.assertTrue((bundle.TOOLS / name).is_file(), name)
-            self.assertEqual(stat.S_IMODE((bundle.TOOLS / name).stat().st_mode), 0o755, name)
+            # Windows file systems keep no execute bit; packaging for Linux there is not supported.
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE((bundle.TOOLS / name).stat().st_mode), 0o755, name)
         self.assertTrue((bundle.TOOLS / "_internal" / "base_library.zip").is_file())
         self.assertFalse((bundle.TOOLS / "yt-dlp_linux").exists())
         self.assertTrue((bundle.LICENSES / "FFmpeg-LICENSE.txt").is_file())

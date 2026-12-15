@@ -89,6 +89,8 @@ jobs:
         run: python -m unittest discover -s scripts -p "*_test.py"
       - name: Test the app
         run: dotnet run --project WindowsLinux/Downbender.Tests -c Release
+        env:
+          DOWNBENDER_TESTS_KEEP_GOING: 1
       - name: Build the AppImage
         # Test builds use their own Velopack channel and version, as on Windows.
         run: python scripts/bundle-desktop.py --os linux --prerelease "ci.${{ github.run_number }}" --channel ci

@@ -535,7 +535,9 @@ internal static partial class Tests
         var cookies = Find<ComboBox>("CookiesBrowser");
         var labels = (List<string>)cookies.ItemsSource!;
         cookies.SelectedIndex = labels.FindIndex(l => l.StartsWith("Google Chrome"));
-        Check(preferences.CookiesBrowser == "chrome" && Find<TextBlock>("CookiesWarning").IsVisible, "Warn when choosing Chrome's cookies");
+        // Chrome's cookies need a warning on Windows only (app-bound encryption).
+        Check(preferences.CookiesBrowser == "chrome" && Find<TextBlock>("CookiesWarning").IsVisible == (Cookies.Find("chrome")!.Warning != null),
+            "Warn when choosing Chrome's cookies");
         // Settings lists only browsers with a profile folder: a machine that never ran Firefox (the CI
         // runner) has no Firefox entry, so the saved choice drives the warning there instead.
         int firefox = labels.FindIndex(l => l.StartsWith("Firefox"));

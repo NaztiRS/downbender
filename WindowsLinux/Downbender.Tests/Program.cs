@@ -12,11 +12,21 @@ internal static partial class Tests
     private static readonly string Root = Directory.CreateTempSubdirectory("Downbender Tests ").FullName;
     private static int passed;
 
+    // DOWNBENDER_TESTS_KEEP_GOING=1 (CI on a new system) lists every failed check instead of
+    // stopping at the first one; the run still fails.
+    private static readonly bool KeepGoing = Environment.GetEnvironmentVariable("DOWNBENDER_TESTS_KEEP_GOING") == "1";
+    private static readonly List<string> Failures = [];
+
     private static void Check(bool success, string description)
     {
         if (!success)
         {
             Console.WriteLine($"FAIL  {description}");
+            if (KeepGoing)
+            {
+                Failures.Add(description);
+                return;
+            }
             throw new Exception(description);
         }
         Console.WriteLine($"PASS  {description}");
@@ -66,6 +76,11 @@ internal static partial class Tests
             await TestLinux();
             if (args.ElementAtOrDefault(1) is string tools) await TestMedia(Path.GetFullPath(tools));
             Console.WriteLine($"{passed} checks passed.");
+            if (Failures.Count > 0)
+            {
+                Console.WriteLine($"{Failures.Count} checks failed:\n  " + string.Join("\n  ", Failures));
+                Environment.ExitCode = 1;
+            }
         }
         finally { Directory.Delete(Root, recursive: true); }
     }
