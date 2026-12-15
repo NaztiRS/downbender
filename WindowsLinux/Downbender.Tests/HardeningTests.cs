@@ -362,8 +362,11 @@ internal static partial class Tests
         int checks = host.Checks;
         window.Activate();
         dialog.Activate();
+        // The check runs on the thread pool, which a busy machine may start late: wait for it, then
+        // let its answer reach the dialog.
+        bool checkedAgain = await Until(() => host.Checks > checks);
         await Settle();
-        Check(host.Checks > checks && ReferenceEquals(Focused(), before) && dialog.GetLogicalDescendants().Contains((Avalonia.Controls.Control)before!),
+        Check(checkedAgain && ReferenceEquals(Focused(), before) && dialog.GetLogicalDescendants().Contains((Avalonia.Controls.Control)before!),
             "Coming back with nothing changed keeps the dialog and its focus as they were");
         Click(ButtonIn(dialog, "Disconnect"));
         await Settle();
