@@ -3,13 +3,15 @@ name: macOS
 # The macOS app: runs only when its code changes. GitHub's macOS arm64 runners are often short of
 # capacity, and a job no runner picks up within 15 minutes is cancelled, which marks the whole run
 # failed; website and Windows/Linux changes no longer wait for one. This file is left out of the
-# paths so editing it does not queue a Mac; run it from the Actions tab to try a change.
+# paths so editing it does not queue a Mac; run it from the Actions tab to try a change. A version
+# bump alone (Version.swift) queues none either: scripts/release.sh runs the macOS tests locally.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'Sources/**'
+      - '!Sources/DownbenderCore/Version.swift'
       - 'Tests/**'
       - 'Resources/**'
       - 'SafariExtension/**'
@@ -21,6 +23,7 @@ on:
   pull_request:
     paths:
       - 'Sources/**'
+      - '!Sources/DownbenderCore/Version.swift'
       - 'Tests/**'
       - 'Resources/**'
       - 'SafariExtension/**'
