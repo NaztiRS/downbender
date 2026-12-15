@@ -44,6 +44,7 @@ internal sealed class Surfaces : IDisposable
     private readonly Session session;
     private readonly Preferences preferences;
     private readonly bool system;
+    private readonly Func<bool> trayHost;
     private readonly ClipboardWatcher clipboard = new();
     private readonly DispatcherTimer timer;
     private CompletionBanner? banner;
@@ -52,8 +53,10 @@ internal sealed class Surfaces : IDisposable
     private bool disposed;
 
     public Surfaces(MainWindow window, Session session, Preferences preferences, bool system, DeepLink? startupLink = null,
-        INotificationSink? notifications = null)
+        INotificationSink? notifications = null, Func<bool>? trayHost = null)
     {
+        // Windows always shows the notification area; GNOME shows a tray only with AppIndicator.
+        this.trayHost = trayHost ?? (OperatingSystem.IsLinux() ? LinuxTray.HostAvailable : () => true);
         this.window = window;
         this.session = session;
         this.preferences = preferences;
@@ -81,6 +84,7 @@ internal sealed class Surfaces : IDisposable
         window.Closed += (_, _) => Dispose();
         if (window.IsVisible) WindowOpened(null, EventArgs.Empty);
         if (system && OperatingSystem.IsWindows()) HookClose();
+        if (system && OperatingSystem.IsLinux()) window.CloseIntercept = e => UserClose(e.CloseReason, e.IsProgrammatic);
         if (system) RunningCopy.Received = link => Dispatcher.UIThread.Invoke(() => !disposed && Handle(link));
         Poll();
         // The tray follows progress; the queue is small, so a cheap comparison twice a second.
@@ -265,7 +269,28 @@ internal sealed class Surfaces : IDisposable
 
     /// <summary>True when closing the window should hide it in the tray instead.</summary>
     internal bool HidesOnClose =>
-        !disposed && preferences.CloseToTray && preferences.ShowTrayIcon && Tray.IsVisible && window.IsVisible;
+        !disposed && preferences.CloseToTray && preferences.ShowTrayIcon && Tray.IsVisible && window.IsVisible && trayHost();
+
+    /// <summary>
+    /// Closing to the tray on Linux, asked by the window before it stops anything. Only the user's
+    /// close (the title bar's X, Alt+F4) counts: a close from code or the session ending still quits.
+    /// True when the close was taken (hidden, or the waiting dialog brought forward).
+    /// </summary>
+    internal bool UserClose(WindowCloseReason reason, bool programmatic)
+    {
+        if (programmatic || reason != WindowCloseReason.WindowClosing) return false;
+        switch (OnClose(window, HidesOnClose))
+        {
+            case CloseAction.Hide:
+                Dispatcher.UIThread.Post(() => HideInTray(window));
+                return true;
+            case CloseAction.ShowDialog:
+                Dispatcher.UIThread.Post(ShowWindow);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     internal enum CloseAction { Close, Hide, ShowDialog }
 
@@ -299,6 +324,7 @@ internal sealed class Surfaces : IDisposable
         banner?.Detach();
         if (system && RunningCopy.Received != null) RunningCopy.Received = null;
         if (closeHook != null && OperatingSystem.IsWindows()) Win32Properties.RemoveWndProcHookCallback(window, closeHook);
+        if (system && OperatingSystem.IsLinux()) window.CloseIntercept = null;
         Tray.Dispose();
     }
 }

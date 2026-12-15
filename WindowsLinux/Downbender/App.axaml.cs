@@ -42,12 +42,12 @@ public partial class App : Application
         // FastCallback hooks end the process right after them and are stopped after 30 seconds.
         if (OperatingSystem.IsWindows()) velopack = velopack.OnBeforeUninstallFastCallback(_ => Uninstalling());
         velopack.Run();
-        // Windows opens downbender:// links (other apps, Downbender's notifications) with the link
-        // as the only argument; anything else is not a link.
+        // Windows and Linux (the desktop entry's %u) open downbender:// links, from other apps or
+        // Downbender's notifications, with the link as the only argument; anything else is not a link.
         startupLink = DeepLink.FromArguments(args);
-        // Opened again from the Start menu or the desktop while it runs: bring the open window
+        // Opened again from the Start menu, the app menu or the desktop while it runs: bring the open window
         // forward, or hand it the link, and stop here, before a second window appears.
-        if (OperatingSystem.IsWindows() && args is not ["--smoke-test"] && RunningCopy.ShowRunning(startupLink)) return 0;
+        if (Desktop.Integrated && args is not ["--smoke-test"] && RunningCopy.ShowRunning(startupLink)) return 0;
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 

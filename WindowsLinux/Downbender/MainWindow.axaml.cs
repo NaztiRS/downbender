@@ -138,7 +138,7 @@ public partial class MainWindow : Window, IQueueSurface
         if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen)
             FitTo(screen.WorkingArea, screen.Scaling, place: true);
         // Before the first-run terms, so opening Downbender again raises them too.
-        if (Live && OperatingSystem.IsWindows()) ListenForShowRequests();
+        if (Live && Desktop.Integrated) ListenForShowRequests();
         if (!session.Accepted)
         {
             var answer = await Ask("Before you start",
@@ -217,8 +217,19 @@ public partial class MainWindow : Window, IQueueSurface
     private bool Working =>
         analysis != null || intake is { IsCompleted: false } || session.Jobs.Any(j => j.IsActive || j.Stopping);
 
+    /// <summary>
+    /// Asked first when the window is closing, before anything stops: true when it took the close
+    /// instead (hid the window in the tray on Linux). Windows intercepts the user's close earlier.
+    /// </summary>
+    internal Func<WindowClosingEventArgs, bool>? CloseIntercept { get; set; }
+
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (CloseIntercept?.Invoke(e) == true)
+        {
+            e.Cancel = true;
+            return;
+        }
         if (KeepOpenWhileStopping(e.CloseReason)) e.Cancel = true;
     }
 

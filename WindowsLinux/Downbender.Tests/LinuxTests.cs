@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Downbender;
+using Downbender.Core;
 
 // Linux behaviour, tested through injected environment, paths and fakes so it runs on macOS too.
 internal static partial class Tests
@@ -98,6 +100,37 @@ internal static partial class Tests
         using (var icon = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(DesktopEntry.MenuIcon())))
             Check(icon.PixelSize == new Avalonia.PixelSize(256, 256), "Give the app menu a 256 px icon");
         await TestLinuxExtensionDialog();
+        TestTrayHost();
+    }
+
+    // GNOME without the AppIndicator extension shows no tray: hiding there would lose the window.
+    private static void TestTrayHost()
+    {
+        var session = new Session { Accepted = true, Folder = Root };
+        var window = Open(session);
+        var preferences = new Preferences { ShowTrayIcon = true, CloseToTray = true };
+        using (var without = new Surfaces(window, session, preferences, system: false, trayHost: () => false))
+        {
+            without.Tray.IsVisible = true;
+            Check(!without.HidesOnClose, "Close instead of hiding when the desktop shows no tray");
+        }
+        using (var without = new Surfaces(window, session, preferences, system: false, trayHost: () => false))
+        {
+            without.Tray.IsVisible = true;
+            Check(!without.UserClose(WindowCloseReason.WindowClosing, programmatic: false), "Let the close quit when there is no tray");
+        }
+        using (var with = new Surfaces(window, session, preferences, system: false, trayHost: () => true))
+        {
+            with.Tray.IsVisible = true;
+            Check(with.HidesOnClose, "Hide in the tray when the desktop shows one");
+            Check(!with.UserClose(WindowCloseReason.WindowClosing, programmatic: true)
+                  && !with.UserClose(WindowCloseReason.ApplicationShutdown, programmatic: false),
+                "Quit when the app or the session closes the window");
+            Check(with.UserClose(WindowCloseReason.WindowClosing, programmatic: false), "Take the user's close to hide the window");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Check(!window.IsVisible, "Hide the window in the tray on the user's close");
+        }
+        Close(window);
     }
 
     private sealed class LinuxFakeHost(params ExtensionBrowser[] installed) : IExtensionHost
