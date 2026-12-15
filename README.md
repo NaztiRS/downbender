@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg"><strong>Download for macOS</strong></a>
-  · <a href="https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe"><strong>Download for Windows</strong></a>
+  · <a href="https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Setup.exe"><strong>Download for Windows</strong></a>
   · <a href="https://naztirs.github.io/downbender/">Website</a>
   · <a href="https://github.com/NaztiRS/downbender/releases">Releases</a>
 </p>
@@ -41,7 +41,7 @@ Downbender for Windows is a separate .NET 10 and Avalonia app for Windows 10 and
 It includes the .NET runtime, yt-dlp, FFmpeg and Deno, and installs for your Windows account
 only, without administrator rights.
 
-1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Setup.exe)**
+1. Download **[Downbender-win-Setup.exe](https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Setup.exe)**
    and open it.
 2. The installer is not code-signed yet. If your browser says the file isn't commonly
    downloaded, keep it (in Edge: **···** → **Keep** → **Show more** → **Keep anyway**).
@@ -61,7 +61,7 @@ On Windows 11 with **Smart App Control** turned on, Windows may block Downbender
 not code-signed yet, and Smart App Control offers no way to run it anyway.
 
 **Portable alternative** — Download
-**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender-win-Portable.zip)**,
+**[Downbender-win-Portable.zip](https://github.com/NaztiRS/downbender/releases/download/v1.9.2/Downbender-win-Portable.zip)**,
 right-click it and choose **Extract All**, then open **Downbender.exe** in the extracted folder.
 Keep the folder together. The portable copy also updates itself and does not appear in Settings.
 
