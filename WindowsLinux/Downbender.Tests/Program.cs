@@ -62,6 +62,7 @@ internal static partial class Tests
             await TestDirect();
             await TestMotor();
             await TestUpdaters();
+            await TestLinux();
             if (args.ElementAtOrDefault(1) is string tools) await TestMedia(Path.GetFullPath(tools));
             Console.WriteLine($"{passed} checks passed.");
         }
