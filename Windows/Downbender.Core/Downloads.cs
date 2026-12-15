@@ -20,16 +20,75 @@ public record Format(Output Kind, int? Height = null, bool Subtitles = false)
 // Processing is set once FFmpeg post-processing (conversion, merge, remux) has started.
 public record TransferProgress(double? Percent, string Detail, bool Processing = false);
 
+/// <summary>The queue filters of the macOS sidebar (ACTIVE / PAUSED / COMPLETE / FAILED).</summary>
+public enum QueueFilter { Active, Paused, Complete, Failed }
+
+public static class QueueFilters
+{
+    /// <summary>
+    /// As on macOS: Active counts running and waiting downloads, Failed includes links whose analysis
+    /// failed, and cancelled downloads match no filter.
+    /// </summary>
+    public static bool Matches(this QueueFilter filter, Download job) => filter switch
+    {
+        QueueFilter.Active => job.State is TransferState.Queued or TransferState.Active,
+        QueueFilter.Paused => job.State == TransferState.Paused,
+        QueueFilter.Complete => job.State == TransferState.Complete,
+        QueueFilter.Failed => job.State == TransferState.Failed,
+        _ => false
+    };
+
+    /// <summary>The jobs matching any of the filters; every job when none is selected.</summary>
+    public static IEnumerable<Download> Apply(IEnumerable<Download> jobs, IReadOnlyCollection<QueueFilter> filters) =>
+        filters.Count == 0 ? jobs : jobs.Where(job => filters.Any(filter => filter.Matches(job)));
+}
+
 public sealed class Download : INotifyPropertyChanged
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Uri Url { get; init; }
     public required string Title { get; init; }
-    public required string Folder { get; init; }
-    public required Format Format { get; init; }
+    // Settable so a download that is not running can move to another folder ("Choose folder…").
+    public required string Folder
+    {
+        get => folder;
+        set
+        {
+            folder = value;
+            staging = null;
+        }
+    }
+    private string folder = "";
+    // Settable so "Choose quality…" can change the output of a download that is not running.
+    public required Format Format { get; set; }
     public TransferState State { get; set; }
     public string? FilePath { get; set; }
     public string? Error { get; set; }
+    /// <summary>
+    /// A link whose analysis failed (macOS "Analysis error" card). It stays Failed with the error,
+    /// keeps the link so the analysis can be retried, and never starts a download: its Format is a
+    /// placeholder until the user chooses one.
+    /// </summary>
+    public bool NeedsAnalysis { get; init; }
+    /// <summary>Engine channel ("stable" or "nightly") of the last yt-dlp attempt; null for direct files.</summary>
+    public string? Engine { get; set; }
+    /// <summary>yt-dlp version of the last attempt, when known.</summary>
+    public string? EngineVersion { get; set; }
+    /// <summary>What was actually delivered, e.g. "1080p · MP4" (macOS deliveredNote); null when unknown.</summary>
+    public string? DeliveredNote { get; set; }
+    /// <summary>The delivered file differs from the request (lower height, other container).</summary>
+    public bool DeliveredMismatch { get; set; }
+    /// <summary>The next (or last) attempt runs yt-dlp with detailed logging for the diagnostics report.</summary>
+    public bool Diagnose { get; set; }
+    /// <summary>Sanitized, bounded output of the last failed attempt; null when only Error is known.</summary>
+    public string? Diagnostics { get; set; }
+    /// <summary>Exit code of the last failed tool process, when known.</summary>
+    public int? ExitCode { get; set; }
+    /// <summary>
+    /// The name format captured when the job was queued (macOS keeps each item's own), so changing
+    /// it in Settings never renames a paused download's partial files; null uses the current one.
+    /// </summary>
+    public string? NameTemplate { get; set; }
 
     private string? staging;
 
@@ -52,21 +111,39 @@ public sealed class Download : INotifyPropertyChanged
     // Whether the row's main button (ActionLabel) does anything right now.
     [JsonIgnore] public bool CanAct => !Stopping && !Processing;
     [JsonIgnore] public bool Settled => State is TransferState.Cancelled or TransferState.Complete or TransferState.Failed;
+    // Only waiting work can change its turn: queued, or paused (its position decides when it resumes).
+    [JsonIgnore] public bool CanReorder => !Stopping && State is TransferState.Queued or TransferState.Paused;
+    // yt-dlp work, as opposed to a direct file: engines, diagnostics and "Choose quality…" apply to it.
+    [JsonIgnore] public bool IsMedia => NeedsAnalysis || Format.Kind != Output.File;
+    [JsonIgnore] public bool IsMismatch => State == TransferState.Complete && DeliveredMismatch;
+    [JsonIgnore] public string Chip => NeedsAnalysis ? "" : Format.ToString();
+    /// <summary>"Try latest fixes" or "Retry with stable" when switching engines may fix this failure.</summary>
+    [JsonIgnore] public string? RecoveryLabel => Failure.EngineRecovery(this)?.ActionLabel;
     [JsonIgnore] public string ActionLabel => Stopping ? "Stopping…" : Processing ? "Finishing…" : State switch
     {
         TransferState.Complete => "Show file",
         TransferState.Paused => "Resume",
+        TransferState.Failed when NeedsAnalysis => "Retry analysis",
         TransferState.Cancelled or TransferState.Failed => "Retry",
         _ => "Pause"
     };
     [JsonIgnore] public double Percent => State == TransferState.Complete ? 100 : Progress.Percent ?? 0;
     [JsonIgnore] public bool Indeterminate => State == TransferState.Active && Progress.Percent == null;
+    // The macOS status line: a short error (a friendly hint when one is known), or "Done" with
+    // what was delivered; the full error and the file's path are in DetailTip.
     [JsonIgnore] public string Detail => State switch
     {
-        TransferState.Failed => Error ?? "Download failed",
-        TransferState.Complete => FilePath ?? "",
+        TransferState.Failed => (NeedsAnalysis ? "Analysis error: " : "Error: ") + Failure.Summary(Error),
+        TransferState.Complete when DeliveredNote is { Length: > 0 } note => DeliveredMismatch ? note : "Done  ·  " + note,
+        TransferState.Complete => "Done",
         TransferState.Active => Progress.Detail,
         _ => Url.Host
+    };
+    [JsonIgnore] public string DetailTip => State switch
+    {
+        TransferState.Failed => Error ?? "Download failed",
+        TransferState.Complete => FilePath ?? Detail,
+        _ => Detail
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -121,7 +198,7 @@ public sealed class Session
         catch (Exception error) when (error is JsonException or InvalidDataException) { session = null; }
         if (session != null && discarded == 0 && !damaged) return new(session, QueueRecovery.None, 0, null);
         // The next save replaces the file, so keep the original before anything else happens.
-        string? copy = Preserve(path, contents);
+        string? copy = Files.PreserveDamaged(path, contents);
         return session == null
             ? new(new(), QueueRecovery.Reset, 0, copy)
             : new(session, QueueRecovery.Repaired, discarded, copy);
@@ -177,29 +254,11 @@ public sealed class Session
         return new Download
         {
             Id = job.Id, Url = job.Url, Title = job.Url.Host, Folder = job.Folder, Format = job.Format,
-            State = job.State, FilePath = job.FilePath, Error = job.Error
+            State = job.State, FilePath = job.FilePath, Error = job.Error, NeedsAnalysis = job.NeedsAnalysis,
+            Engine = job.Engine, EngineVersion = job.EngineVersion, DeliveredNote = job.DeliveredNote,
+            DeliveredMismatch = job.DeliveredMismatch, Diagnose = job.Diagnose, Diagnostics = job.Diagnostics,
+            ExitCode = job.ExitCode, NameTemplate = job.NameTemplate
         };
-    }
-
-    private static string? Preserve(string path, byte[] contents)
-    {
-        string folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        for (int index = 0; index < 100; index++)
-        {
-            string copy = Path.Combine(folder,
-                $"{Path.GetFileNameWithoutExtension(path)}.corrupt-{stamp}{(index == 0 ? "" : $"-{index}")}.json");
-            try
-            {
-                using var stream = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                stream.Write(contents);
-                stream.Flush(flushToDisk: true);
-                return copy;
-            }
-            catch (IOException) when (File.Exists(copy)) { }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
-        }
-        return null;
     }
 
     public void Save(string path)
@@ -222,6 +281,11 @@ public sealed class TransferQueue(Session session, ITransfer engine)
     private readonly Dictionary<Guid, CancellationTokenSource> running = [];
     private bool closing;
     public event Action? Changed;
+    /// <summary>
+    /// A download completed or failed (not paused or cancelled). Raised on the UI context after the
+    /// job's state changed, for completion notices.
+    /// </summary>
+    public event Action<Download>? Finished;
     public Task Idle => Task.WhenAll(tasks.ToArray());
     private readonly HashSet<Task> tasks = [];
 
@@ -240,7 +304,7 @@ public sealed class TransferQueue(Session session, ITransfer engine)
         foreach (var job in session.Jobs)
         {
             if (closing || running.Count >= session.Parallelism) break;
-            if (job.State != TransferState.Queued) continue;
+            if (job.State != TransferState.Queued || job.NeedsAnalysis) continue;
             var source = new CancellationTokenSource();
             running.Add(job.Id, source);
             job.State = TransferState.Active;
@@ -280,6 +344,11 @@ public sealed class TransferQueue(Session session, ITransfer engine)
             if (!source.IsCancellationRequested)
             {
                 job.Error = error.Message;
+                if (error is ToolFailure failure)
+                {
+                    job.ExitCode = failure.ExitCode;
+                    job.Diagnostics = DiagnosticReport.Bound(DiagnosticReport.Sanitize(failure.Output), DiagnosticReport.AttemptLimit);
+                }
                 job.State = TransferState.Failed;
             }
             else if (job.State == TransferState.Active) job.State = TransferState.Paused;
@@ -287,10 +356,14 @@ public sealed class TransferQueue(Session session, ITransfer engine)
         finally
         {
             running.Remove(job.Id);
+            bool finished = !source.IsCancellationRequested && job.State is TransferState.Complete or TransferState.Failed;
             source.Dispose();
             job.Stopping = false;
             if (job.State == TransferState.Cancelled) engine.Discard(job);
             job.Notify();
+            // A failing notice (banner, sound, notification) must not stop the next download from starting.
+            try { if (finished) Finished?.Invoke(job); }
+            catch (Exception) { }
             Pump();
         }
     }
@@ -312,17 +385,38 @@ public sealed class TransferQueue(Session session, ITransfer engine)
         Changed?.Invoke();
     }
 
+    // Links waiting for a new analysis are never started here: MainWindow analyses them again.
     public void Resume(IEnumerable<Download> jobs)
     {
-        foreach (var job in jobs.Where(j => !j.Stopping && (j.Settled || j.State == TransferState.Paused)
+        foreach (var job in jobs.Where(j => !j.Stopping && !j.NeedsAnalysis && (j.Settled || j.State == TransferState.Paused)
                      && j.State != TransferState.Complete))
         {
+            if (job.Settled) Reset(job);
             job.State = TransferState.Queued;
             job.Error = null;
             job.Progress = new(null, "");
             job.Notify();
         }
         Pump();
+    }
+
+    /// <summary>
+    /// Retries failed or cancelled downloads. With <paramref name="diagnose"/> the attempt runs with
+    /// detailed logging (macOS "Retry with diagnostics"); otherwise any earlier request is dropped.
+    /// </summary>
+    public void Retry(IEnumerable<Download> jobs, bool diagnose = false)
+    {
+        var settled = jobs.Where(j => j.State is TransferState.Failed or TransferState.Cancelled && !j.NeedsAnalysis).ToList();
+        foreach (var job in settled) job.Diagnose = diagnose && job.IsMedia;
+        Resume(settled);
+    }
+
+    private static void Reset(Download job)
+    {
+        job.DeliveredNote = null;
+        job.DeliveredMismatch = false;
+        job.Diagnostics = null;
+        job.ExitCode = null;
     }
 
     public void Remove(IEnumerable<Download> jobs)
@@ -333,6 +427,75 @@ public sealed class TransferQueue(Session session, ITransfer engine)
             engine.Discard(job);
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// macOS "Clear finished": removes completed, failed and cancelled downloads from the list.
+    /// Downloaded files are kept; running, waiting and paused work is untouched.
+    /// </summary>
+    public void ClearFinished() => Remove(session.Jobs.Where(j => j.Settled));
+
+    /// <summary>Whether a job can change its turn now (see <see cref="Move"/>).</summary>
+    public bool CanReorder(Download job) => job.CanReorder && session.Jobs.Contains(job);
+
+    /// <summary>
+    /// Changes which waiting download starts next, with the macOS (SwiftUI onMove) meaning of
+    /// <paramref name="destination"/>: the position before which the job is inserted, counted in
+    /// the list before the move (0 to Count). Only queued or paused jobs move; the order is saved
+    /// with the queue. Returns false when nothing changed.
+    /// </summary>
+    public bool Move(Download job, int destination)
+    {
+        int from = session.Jobs.IndexOf(job);
+        if (from < 0 || !job.CanReorder || destination < 0 || destination > session.Jobs.Count) return false;
+        int index = destination > from ? destination - 1 : destination;
+        if (index == from) return false;
+        session.Jobs.RemoveAt(from);
+        session.Jobs.Insert(index, job);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Moves a waiting job one place up (-1) or down (+1), the keyboard alternative to dragging.</summary>
+    public bool Step(Download job, int direction)
+    {
+        int from = session.Jobs.IndexOf(job);
+        return from >= 0 && direction != 0 && Move(job, direction < 0 ? from - 1 : from + 2);
+    }
+
+    /// <summary>
+    /// "Choose quality…" and "Choose folder…": gives a download that is not running another output
+    /// or folder and queues it. Partial files of the previous attempt are discarded first, since
+    /// they cannot be continued. Returns false for running, finished or analysis-only jobs.
+    /// </summary>
+    public bool Reconfigure(Download job, Format? format = null, string? folder = null)
+    {
+        if (job.Stopping || job.NeedsAnalysis || running.ContainsKey(job.Id) || !session.Jobs.Contains(job)
+            || job.State is TransferState.Active or TransferState.Complete
+            || format is { Kind: Output.File } && job.Format.Kind != Output.File) return false;
+        engine.Discard(job);
+        if (format != null) job.Format = format;
+        if (folder != null) job.Folder = folder;
+        job.Diagnose = false;
+        Reset(job);
+        if (job.State == TransferState.Queued) job.Notify();
+        Resume([job]);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="replacements"/> where <paramref name="job"/> was, for a link analysed
+    /// again (its card becomes the chosen downloads). The replaced job must not be running.
+    /// </summary>
+    public bool Replace(Download job, IReadOnlyCollection<Download> replacements)
+    {
+        int index = session.Jobs.IndexOf(job);
+        if (index < 0 || job.Stopping || running.ContainsKey(job.Id)) return false;
+        session.Jobs.RemoveAt(index);
+        engine.Discard(job);
+        session.Jobs.InsertRange(index, replacements);
+        Pump();
+        return true;
     }
 
     /// <summary>

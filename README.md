@@ -50,8 +50,9 @@ only, without administrator rights.
    You only need to do this once: updates install without it.
 3. Downbender installs itself and opens. Find it later in the Start menu or on the desktop.
 
-Downbender keeps itself up to date from this repository's releases: new versions download in
-the background and install when you restart or close the app. yt-dlp, which sites break most
+Downbender checks this repository's releases once a day and shows when a new version is out:
+click **Update** and it installs when you restart or quit Downbender. To download new versions in
+the background without asking, turn on **Automatically update Downbender** in Settings. yt-dlp, which sites break most
 often, updates separately once a day and is checked against yt-dlp's official SHA-256 checksums.
 Click **Updates** to see which versions you have, check for a new Downbender, or update yt-dlp
 right away.
@@ -74,16 +75,27 @@ browser connection; remove **Downbender Companion** from your browser yourself. 
 Paste one or more HTTP(S) links and press **Enter**. Review the file or choose the media format
 and destination, then click **Download**.
 
-The Windows app supports video quality selection, MP3/M4A/Opus, creator subtitles, playlist
-selection, direct files, Explorer reveal and 1–4 concurrent downloads. The queue is stored
-in `%LOCALAPPDATA%\Downbender\queue.json`, including source URLs and output paths.
+The Windows app has the same features as the macOS app, except the Safari extension: video
+quality selection, MP3/M4A/Opus, creator subtitles, playlists, direct files, 1–4 concurrent
+downloads, a default quality with one-click downloads, naming templates, browser cookies,
+clipboard detection, queue filters and drag-to-reorder, error diagnostics, the stable or nightly
+yt-dlp engine, completion notifications and a tray icon that can keep Downbender running when
+you close the window. Open **Settings** with the gear button or **Ctrl+,**.
+
+**Browser cookies on Windows** — Firefox works best. Chrome, Edge, Brave and other Chromium
+browsers lock their cookie file while they are open, and recent versions encrypt cookies so that
+only the browser itself can read them; Downbender warns you when that happens.
+
+The queue is stored in `%LOCALAPPDATA%\Downbender\queue.json`, including source URLs and output
+paths, and the settings in `settings.json` next to it.
 Unfinished downloads reopen paused. Resume reuses partial data when the source supports it.
 Opening Downbender again from the Start menu or the desktop brings the open window to the front.
 
-**Optional Chrome or Edge integration** — Click **Browser extension → Connect**. Downbender
-registers its helper for your Windows account, opens its `ChromeExtension` folder and copies the
-folder's path. In `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click
-**Load unpacked** and select that folder. The installed app keeps it inside `AppData`, which
+**Optional browser extension (Chrome, Brave, Edge or Chromium)** — Click **Browser extension**,
+pick your browser and click **Install extension**. Downbender registers its helper for your
+Windows account, opens the browser's extensions page, shows its `ChromeExtension` folder and
+copies the folder's path. Enable **Developer mode**, click **Load unpacked** and select that
+folder. The installed app keeps it inside `AppData`, which
 Windows hides: if the folder picker doesn't show it, paste the copied path into the **Folder**
 box and click **Select Folder**. Keep Downbender open to receive links: Downbender comes to the
 front and opens the review, links sent while another review is open wait their turn, and links
@@ -117,10 +129,9 @@ dotnet run --project Windows/Downbender.Tests -c Release -- .build/preview.png .
 `pnpm release` builds the Windows files with the macOS ones and attaches them to the same
 GitHub release (see `scripts/release-windows.sh`).
 
-The rest of this guide describes the **macOS** app. The Windows app does not yet include the
-clipboard watcher, browser cookie import, custom naming templates, queue reordering, queue
-filters, notifications, a tray icon like the macOS menu bar item, or the extension for Safari,
-Brave and Chromium (on Windows it works in Chrome and Edge).
+The rest of this guide describes the **macOS** app. The Windows app works the same way, except
+for the Safari extension; where macOS says Finder or the menu bar, Windows uses Explorer and the
+tray icon.
 
 ## Highlights
 

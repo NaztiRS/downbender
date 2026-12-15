@@ -17,18 +17,47 @@ public enum BridgeAnswer : byte { Busy = 0, Accepted = 1, Closing = 2 }
 
 public enum BridgeRegistration { Off, Current, Moved }
 
-// Chrome and Edge start a short-lived native host for each sendNativeMessage.
+public enum ExtensionBrowser { Chrome, Brave, Edge, Chromium }
+
+/// <summary>
+/// A Chromium browser that can run Downbender Companion. <see cref="Keys"/> are the folders under
+/// HKCU\Software whose NativeMessagingHosts key the browser reads, the first being the one it
+/// checks first; <see cref="Program"/> is its executable below Program Files or %LOCALAPPDATA%.
+/// </summary>
+public sealed record ExtensionBrowserInfo(ExtensionBrowser Id, string Name, string ExtensionsPage, string[] Keys, string Program);
+
+// Chrome, Brave, Edge and Chromium start a short-lived native host for each sendNativeMessage.
 // Only the running desktop window may accept a URL, using the usual review flow.
 public static class BrowserBridge
 {
     public const string Origin = "chrome-extension://bfcndjoodnplbimoicmombomihhbjedm/";
     private const string Name = "com.naztirs.downbender";
-    private static readonly string[] Browsers = [@"Google\Chrome", @"Microsoft\Edge"];
     private static readonly string Manifest = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Downbender", Name + ".json");
     internal static readonly string PipeName = "Downbender-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Manifest)))[..16];
 
-    private static string Key(string browser) => $@"Software\{browser}\NativeMessagingHosts\{Name}";
+    /// <summary>
+    /// In the order of the macOS picker. Where each browser looks on Windows (Chromium's
+    /// launch_context_win.cc): Chrome reads Google\Chrome; Edge reads Microsoft\Edge, then
+    /// Chromium's and Chrome's keys; Chromium-branded builds, Brave included, read Chromium, then
+    /// Chrome's key. So Brave and Chromium share one registration. Brave's own folder is written
+    /// too, in case a later Brave reads it.
+    /// </summary>
+    public static IReadOnlyList<ExtensionBrowserInfo> Supported { get; } =
+    [
+        new(ExtensionBrowser.Chrome, "Google Chrome", "chrome://extensions/", [@"Google\Chrome"], @"Google\Chrome\Application\chrome.exe"),
+        new(ExtensionBrowser.Brave, "Brave", "brave://extensions/", ["Chromium", @"BraveSoftware\Brave-Browser"],
+            @"BraveSoftware\Brave-Browser\Application\brave.exe"),
+        new(ExtensionBrowser.Edge, "Microsoft Edge", "edge://extensions/", [@"Microsoft\Edge"], @"Microsoft\Edge\Application\msedge.exe"),
+        new(ExtensionBrowser.Chromium, "Chromium", "chrome://extensions/", ["Chromium"], @"Chromium\Application\chrome.exe"),
+    ];
+
+    // The browsers an older Downbender connected together with one button.
+    private static readonly ExtensionBrowser[] Legacy = [ExtensionBrowser.Chrome, ExtensionBrowser.Edge];
+
+    public static ExtensionBrowserInfo Info(ExtensionBrowser browser) => Supported.First(b => b.Id == browser);
+
+    internal static string Key(string folder) => $@"Software\{folder}\NativeMessagingHosts\{Name}";
 
     [SupportedOSPlatform("windows")]
     public static bool Enabled() => Registration() == BridgeRegistration.Current;
@@ -61,34 +90,152 @@ public static class BrowserBridge
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
+    /// <summary>
+    /// Enabling points the connection at this copy of Downbender. Browsers connected before keep
+    /// their registration; when none is, Chrome and Edge are connected, as the window's own
+    /// "Connect Chrome and Edge?" button promises. Disabling disconnects every browser.
+    /// </summary>
     [SupportedOSPlatform("windows")]
-    public static void Register(bool enable)
+    public static void Register(bool enable) => Register(enable, new CurrentUserRegistry(), Manifest, Environment.ProcessPath);
+
+    internal static void Register(bool enable, IHostRegistry registry, string manifest, string? executable)
     {
-        if (enable)
+        if (!enable)
         {
-            var json = JsonSerializer.Serialize(new
-            {
-                name = Name, description = "Send links to Downbender", type = "stdio",
-                path = Environment.ProcessPath, allowed_origins = new[] { Origin }
-            });
-            Directory.CreateDirectory(Path.GetDirectoryName(Manifest)!);
-            File.WriteAllText(Manifest, json);
+            foreach (var browser in Supported) Disconnect(browser.Id, registry, manifest);
+            return;
         }
-        foreach (var browser in Browsers)
+        WriteManifest(manifest, executable);
+        if (!Supported.Any(b => IsConnected(b.Id, registry, manifest)))
+            foreach (var browser in Legacy) Connect(browser, registry, manifest, executable);
+    }
+
+    /// <summary>True when <paramref name="browser"/> finds Downbender's manifest under its own key.</summary>
+    [SupportedOSPlatform("windows")]
+    public static bool IsConnected(ExtensionBrowser browser) => IsConnected(browser, new CurrentUserRegistry(), Manifest);
+
+    internal static bool IsConnected(ExtensionBrowser browser, IHostRegistry registry, string manifest) =>
+        File.Exists(manifest) && string.Equals(registry.Get(Key(Info(browser).Keys[0])), manifest, StringComparison.OrdinalIgnoreCase);
+
+    // Where each browser looks when its own key is missing, in order (see Supported).
+    private static ExtensionBrowser[] Fallbacks(ExtensionBrowser browser) => browser switch
+    {
+        ExtensionBrowser.Edge => [ExtensionBrowser.Chromium, ExtensionBrowser.Chrome],
+        ExtensionBrowser.Brave or ExtensionBrowser.Chromium => [ExtensionBrowser.Chrome],
+        _ => []
+    };
+
+    /// <summary>
+    /// The browser whose connection <paramref name="browser"/> uses because it has none of its own
+    /// (Edge reaches Downbender through Chromium's or Chrome's key, Brave and Chromium through
+    /// Chrome's), or null when it isn't connected that way.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser) =>
+        ConnectedThrough(browser, new CurrentUserRegistry(), Manifest);
+
+    internal static ExtensionBrowser? ConnectedThrough(ExtensionBrowser browser, IHostRegistry registry, string manifest)
+    {
+        // A key of its own, even one pointing elsewhere, is the only one the browser reads.
+        if (!File.Exists(manifest) || registry.Get(Key(Info(browser).Keys[0])) != null) return null;
+        foreach (var other in Fallbacks(browser))
+            if (registry.Get(Key(Info(other).Keys[0])) is string value)
+                return string.Equals(value, manifest, StringComparison.OrdinalIgnoreCase) ? other : null;
+        return null;
+    }
+
+    /// <summary>Registers this copy as the native host of <paramref name="browser"/>.</summary>
+    [SupportedOSPlatform("windows")]
+    public static void Connect(ExtensionBrowser browser) => Connect(browser, new CurrentUserRegistry(), Manifest, Environment.ProcessPath);
+
+    internal static void Connect(ExtensionBrowser browser, IHostRegistry registry, string manifest, string? executable)
+    {
+        WriteManifest(manifest, executable);
+        foreach (string folder in Info(browser).Keys) registry.Set(Key(folder), manifest);
+    }
+
+    /// <summary>
+    /// Removes the keys of <paramref name="browser"/> that point at Downbender (Brave and Chromium
+    /// share theirs). The manifest goes with the last connected browser.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static void Disconnect(ExtensionBrowser browser) => Disconnect(browser, new CurrentUserRegistry(), Manifest);
+
+    internal static void Disconnect(ExtensionBrowser browser, IHostRegistry registry, string manifest)
+    {
+        foreach (string folder in Info(browser).Keys)
+            if (string.Equals(registry.Get(Key(folder)), manifest, StringComparison.OrdinalIgnoreCase)) registry.Delete(Key(folder));
+        if (!Supported.Any(b => IsConnected(b.Id, registry, manifest))) File.Delete(manifest);
+    }
+
+    private static void WriteManifest(string manifest, string? executable)
+    {
+        if (executable == null) throw new InvalidOperationException("Downbender cannot find its own program file.");
+        var json = JsonSerializer.Serialize(new
         {
-            string key = Key(browser);
-            if (enable)
+            name = Name, description = "Send links to Downbender", type = "stdio",
+            path = executable, allowed_origins = new[] { Origin }
+        });
+        Directory.CreateDirectory(Path.GetDirectoryName(manifest)!);
+        File.WriteAllText(manifest, json);
+    }
+
+    /// <summary>The browser's executable, if it is installed for this user or the machine.</summary>
+    [SupportedOSPlatform("windows")]
+    public static string? Locate(ExtensionBrowser browser)
+    {
+        string[] roots =
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+        ];
+        return Locate(Info(browser), roots, File.Exists, RegisteredBrowsers());
+    }
+
+    /// <summary>
+    /// Looks in the browser's standard install folders, then among the programs Windows lists as
+    /// web browsers (<paramref name="registered"/>), matched by the end of their path.
+    /// </summary>
+    internal static string? Locate(ExtensionBrowserInfo browser, IEnumerable<string> roots, Func<string, bool> exists,
+        IEnumerable<string> registered)
+    {
+        foreach (string root in roots.Where(r => r.Length > 0))
+            if (Path.Combine(root, browser.Program) is var path && exists(path)) return path;
+        string suffix = @"\" + browser.Program;
+        return registered.FirstOrDefault(path => path.Replace('/', '\\').EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && exists(path));
+    }
+
+    // The executables of HKLM/HKCU\SOFTWARE\Clients\StartMenuInternet\*\shell\open\command.
+    [SupportedOSPlatform("windows")]
+    private static List<string> RegisteredBrowsers()
+    {
+        var paths = new List<string>();
+        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        foreach (string list in new[] { @"SOFTWARE\Clients\StartMenuInternet", @"SOFTWARE\WOW6432Node\Clients\StartMenuInternet" })
+        {
+            try
             {
-                using var entry = Registry.CurrentUser.CreateSubKey(key);
-                entry.SetValue("", Manifest);
+                using var clients = hive.OpenSubKey(list);
+                foreach (string name in clients?.GetSubKeyNames() ?? [])
+                {
+                    using var command = clients!.OpenSubKey(name + @"\shell\open\command");
+                    if (ProgramOf(command?.GetValue("") as string) is { } path) paths.Add(path);
+                }
             }
-            else
-            {
-                using var entry = Registry.CurrentUser.OpenSubKey(key);
-                if (entry?.GetValue("") as string == Manifest) Registry.CurrentUser.DeleteSubKey(key, false);
-            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
         }
-        if (!enable) File.Delete(Manifest);
+        return paths;
+    }
+
+    // "C:\…\chrome.exe" --flag  →  C:\…\chrome.exe
+    internal static string? ProgramOf(string? command)
+    {
+        command = command?.Trim();
+        if (string.IsNullOrEmpty(command)) return null;
+        if (command[0] == '"') return command.IndexOf('"', 1) is int end and > 1 ? command[1..end] : null;
+        int exe = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        return exe > 0 ? command[..(exe + 4)] : null;
     }
 
     public static Task ListenAsync(Func<Uri, bool> accept, CancellationToken token) =>
@@ -96,9 +243,10 @@ public static class BrowserBridge
 
     // Serves one native host at a time until cancelled. A pipe instance can briefly outlive a
     // request while the host still holds its handle, so creating the next instance is retried
-    // instead of ending the bridge. `trouble` reports a persistent failure once per outage.
+    // instead of ending the bridge. `trouble` reports a persistent failure once per outage;
+    // `listening` runs each time a new instance waits for a host (tests wait for it).
     public static async Task ListenAsync(Func<Uri, BridgeAnswer> accept, CancellationToken token,
-        Action<Exception>? trouble = null, string? pipeName = null)
+        Action<Exception>? trouble = null, string? pipeName = null, Action? listening = null)
     {
         int failures = 0;
         while (!token.IsCancellationRequested)
@@ -117,6 +265,7 @@ public static class BrowserBridge
             }
             using (pipe)
             {
+                listening?.Invoke();
                 try { await pipe.WaitForConnectionAsync(token); }
                 catch (IOException e)
                 {
@@ -222,4 +371,30 @@ public static class BrowserBridge
         await output.WriteAsync(payload, token);
         await output.FlushAsync(token);
     }
+}
+
+/// <summary>The default values of registry keys below HKCU, so the browser keys can be tested anywhere.</summary>
+internal interface IHostRegistry
+{
+    string? Get(string key);
+    void Set(string key, string value);
+    void Delete(string key);
+}
+
+[SupportedOSPlatform("windows")]
+internal sealed class CurrentUserRegistry : IHostRegistry
+{
+    public string? Get(string key)
+    {
+        using var entry = Registry.CurrentUser.OpenSubKey(key);
+        return entry?.GetValue("") as string;
+    }
+
+    public void Set(string key, string value)
+    {
+        using var entry = Registry.CurrentUser.CreateSubKey(key);
+        entry.SetValue("", value);
+    }
+
+    public void Delete(string key) => Registry.CurrentUser.DeleteSubKey(key, throwOnMissingSubKey: false);
 }

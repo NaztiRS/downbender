@@ -24,21 +24,16 @@ internal static partial class Tests
             await TestEngineWiring();
             await TestAppUpdateWiring();
         }
-        catch (Exception error)
-        {
-            // The headless session can stall while unwinding, so report the failure right away.
-            Console.WriteLine("FAIL  " + error.Message);
-            throw;
-        }
         finally
         {
             foreach (var window in Opened.Where(w => w.IsVisible)) Close(window);
         }
     }
 
-    private static MainWindow OpenUpdates(Session session, AppUpdater? app, EngineUpdater? engine, string? path = null, bool live = false)
+    private static MainWindow OpenUpdates(Session session, AppUpdater? app, EngineUpdater? engine, string? path = null, bool live = false,
+        Preferences? preferences = null)
     {
-        var window = new MainWindow(session, path, null, app, engine) { Live = live };
+        var window = new MainWindow(session, path, null, app, engine, preferences) { Live = live };
         Opened.Add(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -91,7 +86,8 @@ internal static partial class Tests
         var feed = new EngineFeed();
         string root = Path.Combine(Root, "engine-wiring");
         string bundled = UpdaterBundled(root, "2026.12.12");
-        var engine = UpdaterEngine(bundled, root, feed, new UpdaterClock());
+        // The real time: Updates says "checked today" against the computer's own date.
+        var engine = UpdaterEngine(bundled, root, feed, new UpdaterClock { Now = DateTimeOffset.UtcNow });
         var window = OpenUpdates(new Session { Accepted = true, Folder = Root }, null, engine);
         var media = MediaOf(window);
         Check(media.YtDlp == bundled, "Start yt-dlp from the package until an update is installed");
@@ -186,11 +182,27 @@ internal static partial class Tests
         Check(DialogButtons(window).SequenceEqual(["Close", "Check for updates"]), "Offer a manual check in an installed copy");
         Click(ButtonIn(window.OwnedWindows.Single(), "Check for updates"));
         var text = Control<TextBlock>(window, "UpdateText");
+        var update = Control<Button>(window, "UpdateNowButton");
+        // Automatic updates are off by default, as on macOS: a check only finds the new version.
+        Check(app.AutoUpdate != null && await Until(() => bar.IsVisible && text.Text == "Downbender v1.10.0 is available")
+            && update.IsVisible && Control<Button>(window, "LaterButton").IsVisible && !Control<Button>(window, "RestartButton").IsVisible
+            && !app.IsReadyToApply && NoticeText(window) == "", "Offer a version found while automatic updates are off");
+        Click(Control<Button>(window, "LaterButton"));
+        Check(!bar.IsVisible, "Dismiss the found version");
+        Click(Control<Button>(window, "UpdatesButton"));
+        Dispatcher.UIThread.RunJobs();
+        Check(DialogButtons(window).SequenceEqual(["Close", "Update now"])
+            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.10.0 is available."), "Updates offers Update now for the found version");
+        window.OwnedWindows.Single().KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        await Settle();
+        await window.CheckAppAsync();
+        Check(bar.IsVisible && update.IsVisible, "A manual check offers a dismissed version again");
+        Click(update);
         Check(await Until(() => bar.IsVisible && text.Text?.StartsWith("Downloading Downbender 1.10.0…") == true)
-            && !Control<Button>(window, "RestartButton").IsVisible, "Show the download of a new version in the update bar");
+            && !Control<Button>(window, "RestartButton").IsVisible && !update.IsVisible, "Show the download of a new version in the update bar");
         feed.Hold.SetResult();
         Check(await Until(() => Control<Button>(window, "RestartButton").IsVisible)
-            && text.Text == "Downbender 1.10.0 is ready  ·  It installs when you close the app" && app.IsReadyToApply,
+            && text.Text == "Downbender 1.10.0 is ready  ·  It installs when you quit Downbender" && app.IsReadyToApply,
             "Offer the restart once the new version is downloaded");
         Check(await Until(() => NoticeText(window) == ""), "Let the update bar replace the checking message");
 
@@ -199,7 +211,7 @@ internal static partial class Tests
         Click(Control<Button>(window, "UpdatesButton"));
         Dispatcher.UIThread.RunJobs();
         Check(DialogButtons(window).SequenceEqual(["Close", "Restart to update"])
-            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.10.0 is ready and installs when you close the app."),
+            && window.DescribeUpdates().StartsWith("Downbender 1.9.1  ·  1.10.0 is ready and installs when you quit Downbender."),
             "Updates offers the restart while an update waits");
         window.OwnedWindows.Single().KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         await Settle();
@@ -228,7 +240,8 @@ internal static partial class Tests
         // A normal exit with a downloaded update installs it silently, without starting the app again.
         File.Delete(calls);
         (app, locator) = Install();
-        window = OpenUpdates(new Session { Accepted = true, Folder = Root }, app, null);
+        var automatic = new Preferences { AutoUpdate = true };
+        window = OpenUpdates(new Session { Accepted = true, Folder = Root }, app, null, preferences: automatic);
         await window.CheckAppAsync();
         Close(window);
         Check(await Until(() => File.Exists(calls)) && File.ReadAllText(calls) is var exit
@@ -241,7 +254,7 @@ internal static partial class Tests
         {
             File.Delete(calls);
             (app, _) = Install();
-            window = OpenUpdates(new Session { Accepted = true, Folder = Root }, app, null);
+            window = OpenUpdates(new Session { Accepted = true, Folder = Root }, app, null, preferences: automatic);
             await window.CheckAppAsync();
             Check(app.IsReadyToApply && !window.KeepOpenWhileStopping(reason), $"Let Windows sign out with an update waiting ({reason})");
             Close(window);

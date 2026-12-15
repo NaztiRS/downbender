@@ -14,6 +14,21 @@ public static class Links
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && IsWeb(uri)
             ? uri : throw new ArgumentException("Paste an HTTP or HTTPS link without embedded credentials.");
 
+    /// <summary>
+    /// The web links in pasted or dropped text, in order and without repeats; other words are
+    /// ignored (macOS URLBatch), so a copied sentence around a link still works.
+    /// </summary>
+    public static List<Uri> Extract(string? text)
+    {
+        var links = new List<Uri>();
+        foreach (var word in (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string candidate = word.Trim('<', '>', '"', '\'', '(', ')', '[', ']', ',', ';');
+            if (Uri.TryCreate(candidate, UriKind.Absolute, out var url) && IsWeb(url) && !links.Contains(url)) links.Add(url);
+        }
+        return links;
+    }
+
     public static string FileName(Uri url) => Files.SafeName(Uri.UnescapeDataString(url.Segments.LastOrDefault() ?? ""));
 
     public static bool LooksLikeFile(Uri url) => Path.GetExtension(url.AbsolutePath).ToLowerInvariant() is
@@ -116,6 +131,31 @@ public static class Files
     [DllImport("kernel32.dll", EntryPoint = "MoveFileExW", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool MoveFileEx(string existing, string replacement, uint flags);
+
+    /// <summary>
+    /// Keeps the bytes of a damaged queue.json or settings.json beside it as NAME.corrupt-STAMP.json
+    /// before the next save replaces it. Returns the copy's path, or null when it could not be written.
+    /// </summary>
+    public static string? PreserveDamaged(string path, byte[] contents)
+    {
+        string folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        for (int index = 0; index < 100; index++)
+        {
+            string copy = Path.Combine(folder,
+                $"{Path.GetFileNameWithoutExtension(path)}.corrupt-{stamp}{(index == 0 ? "" : $"-{index}")}.json");
+            try
+            {
+                using var stream = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                stream.Write(contents);
+                stream.Flush(flushToDisk: true);
+                return copy;
+            }
+            catch (IOException) when (File.Exists(copy)) { }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        }
+        return null;
+    }
 
     private const string TrashSuffix = ".downbender-removing";
 

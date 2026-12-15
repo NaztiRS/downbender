@@ -1,0 +1,307 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Downbender.SettingsWindow" Title="Downbender Settings" Width="540" Height="680"
+        MinWidth="460" MinHeight="420" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="#131316"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="Padding" Value="16,14"/>
+    </Style>
+    <Style Selector="Border.rule">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Background" Value="{StaticResource Line}"/>
+      <Setter Property="Margin" Value="0,2"/>
+    </Style>
+    <Style Selector="Border.preview">
+      <Setter Property="Background" Value="#1A1A1E"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="11"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="LetterSpacing" Value="1"/>
+      <Setter Property="Margin" Value="2,6,0,0"/>
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.warning">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#F7C568"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#FF827C"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.success">
+      <Setter Property="Foreground" Value="#77D897"/>
+    </Style>
+    <Style Selector="TextBlock.status">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="LetterSpacing" Value="0.6"/>
+      <Setter Property="Foreground" Value="#F7C568"/>
+    </Style>
+    <Style Selector="TextBlock.status.saved">
+      <Setter Property="Foreground" Value="#77D897"/>
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{StaticResource Cyan}"/>
+      <Setter Property="Background" Value="#303135"/>
+      <Setter Property="Height" Value="4"/>
+      <Setter Property="MinHeight" Value="4"/>
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="OnContent" Value=""/>
+      <Setter Property="OffContent" Value=""/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#26424E"/>
+      <Setter Property="Foreground" Value="#91ADBA"/>
+    </Style>
+    <Style Selector="RadioButton.segment">
+      <Setter Property="Margin" Value="0,0,14,0"/>
+    </Style>
+  </Window.Styles>
+  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="20,18,20,22" Spacing="10">
+
+      <!-- Header -->
+      <Border Classes="panel">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+          <Border Width="54" Height="54" Background="#1A1A1E" BorderBrush="#45464C" BorderThickness="1">
+            <Image x:Name="AppIcon" Margin="7" Source="/App.ico"/>
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="DOWNBENDER" FontSize="19" FontWeight="SemiBold" LetterSpacing="-0.3"/>
+              <TextBlock Grid.Column="1" Classes="caption" Text="PREFERENCES" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+              <Ellipse Width="6" Height="6" Fill="#77D897" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Classes="caption" Text="DOWNLOAD CONTROL"/>
+              <TextBlock Grid.Column="2" Classes="caption" x:Name="VersionText"/>
+            </Grid>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 01 General -->
+      <TextBlock Classes="section" x:Name="GeneralHeader" Text="01  ·  GENERAL"/>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="title" Text="Simultaneous downloads" VerticalAlignment="Center"/>
+            <NumericUpDown Grid.Column="1" x:Name="Parallelism" Minimum="1" Maximum="4" Increment="1"
+                           FormatString="0" Width="120" AutomationProperties.Name="Simultaneous downloads"/>
+          </Grid>
+          <Border Classes="rule"/>
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <TextBlock Classes="title" Text="Download folder" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" x:Name="FolderName" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+            <Button Grid.Column="2" x:Name="ChangeFolder" Content="Change…" AutomationProperties.Name="Change download folder"/>
+          </Grid>
+          <Border Classes="rule"/>
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="title" Text="Default quality" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" x:Name="Quality" MinWidth="200" AutomationProperties.Name="Default quality"/>
+            </Grid>
+            <TextBlock Classes="note" x:Name="QualityDetail"/>
+          </StackPanel>
+          <Border Classes="rule"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Download immediately"/>
+              <TextBlock Classes="note" Text="Skip the quality panel for videos — uses the default quality."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="Immediately" AutomationProperties.Name="Download immediately"/>
+          </Grid>
+          <Border Classes="rule"/>
+
+          <!-- Name format (macOS FileNameSettings) -->
+          <StackPanel Spacing="10" x:Name="NameSection">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="caption" Text="FILE OUTPUT"/>
+                <TextBlock Classes="title" Text="Name format"/>
+              </StackPanel>
+              <ComboBox Grid.Column="1" x:Name="NameStyle" MinWidth="180" VerticalAlignment="Center"
+                        AutomationProperties.Name="Name format"/>
+            </Grid>
+            <Border Classes="preview">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="caption" Text="OUTPUT / EXAMPLE"/>
+                  <TextBlock Grid.Column="1" Classes="status" x:Name="NameStatus"/>
+                </Grid>
+                <SelectableTextBlock x:Name="NamePreview" FontFamily="{StaticResource Mono}" FontSize="12"
+                                     TextWrapping="Wrap" MaxLines="2" AutomationProperties.Name="File name preview"/>
+              </StackPanel>
+            </Border>
+            <StackPanel Spacing="7" x:Name="CustomEditor" IsVisible="False">
+              <TextBlock Classes="caption" Text="TEMPLATE / ADVANCED"/>
+              <TextBox x:Name="CustomTemplate" FontFamily="{StaticResource Mono}" Watermark="%(title)s.%(ext)s"
+                       AutomationProperties.Name="Custom file name format"/>
+              <TextBlock x:Name="CustomMessage" Classes="note"/>
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Button x:Name="UseTitlePreset" Content="Use Title Preset"/>
+                <Button Grid.Column="2" x:Name="SaveCustom" Classes="primary" Content="Save Custom Format"/>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+          <Border Classes="rule"/>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Notifications"/>
+              <TextBlock Classes="note" Text="Tell you when a download finishes or fails while Downbender is in the background."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="Notifications" AutomationProperties.Name="Notifications"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Sounds"/>
+              <TextBlock Classes="note" Text="Play a sound when a download finishes or fails."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="Sounds" AutomationProperties.Name="Sounds"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Watch the clipboard"/>
+              <TextBlock Classes="note" Text="Offer a copied video link when you switch to Downbender."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="WatchClipboard" AutomationProperties.Name="Watch the clipboard"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Notification area icon"/>
+              <TextBlock Classes="note" Text="Show the queue from the icon next to the clock."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="ShowTray" AutomationProperties.Name="Notification area icon"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Keep running when closed"/>
+              <TextBlock Classes="note" Text="Closing the window keeps downloads going from the notification area."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="CloseToTray" AutomationProperties.Name="Keep running when closed"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 02 Privacy -->
+      <TextBlock Classes="section" x:Name="PrivacyHeader" Text="02  ·  PRIVACY"/>
+      <Border Classes="panel" x:Name="PrivacyPanel">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="title" Text="Browser cookies"/>
+            <TextBlock Classes="note" Text="Use a signed-in browser for restricted videos."/>
+          </StackPanel>
+          <Border Classes="rule"/>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <TextBlock Text="Browser" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" x:Name="CookiesBrowser" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Browser cookies"/>
+          </Grid>
+          <TextBlock Classes="note" Text="Downbender lets yt-dlp read cookies from the selected browser. Firefox works best on Windows."/>
+          <TextBlock Classes="warning" x:Name="CookiesWarning" IsVisible="False"/>
+        </StackPanel>
+      </Border>
+
+      <!-- 03 Browser extension -->
+      <TextBlock Classes="section" Text="03  ·  BROWSER EXTENSION"/>
+      <Border Classes="panel">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="title" Text="Downbender browser extension"/>
+            <TextBlock Classes="note" Text="Send videos from Google Chrome, Brave, Microsoft Edge, or Chromium"/>
+          </StackPanel>
+          <Border Classes="rule"/>
+          <Button x:Name="BrowserExtension" Content="Browser extension…" HorizontalAlignment="Left" ToolTip.ShowOnDisabled="True"/>
+        </StackPanel>
+      </Border>
+
+      <!-- 04 Download engine -->
+      <TextBlock Classes="section" Text="04  ·  DOWNLOAD ENGINE"/>
+      <Border Classes="panel" x:Name="EnginePanel">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="title" Text="yt-dlp download engine"/>
+            <TextBlock Classes="note" Text="Stable stays bundled; nightly is downloaded only when you request it."/>
+          </StackPanel>
+          <Border Classes="rule"/>
+          <StackPanel Orientation="Horizontal" x:Name="EngineChoice">
+            <RadioButton Classes="segment" GroupName="Engine" x:Name="StableEngine" Content="Stable · bundled"/>
+            <RadioButton Classes="segment" GroupName="Engine" x:Name="NightlyEngine" Content="Nightly · latest fixes"/>
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock x:Name="EngineUsing" FontSize="12" FontWeight="SemiBold"/>
+            <TextBlock Classes="note" x:Name="EngineVersions"/>
+            <TextBlock Classes="note" Text="Stable always remains available offline. Nightly may fix recent site changes sooner."/>
+          </StackPanel>
+          <Button x:Name="LatestFixes" Content="Try latest fixes" HorizontalAlignment="Left"
+                  AutomationProperties.HelpText="Downloads, verifies, and selects the latest official yt-dlp nightly"/>
+          <StackPanel x:Name="EngineProgressPanel" Spacing="8" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption" Text="Installing latest fixes"/>
+              <TextBlock Grid.Column="1" Classes="caption" x:Name="EnginePercent"/>
+            </Grid>
+            <ProgressBar x:Name="EngineProgress" Minimum="0" Maximum="1"/>
+          </StackPanel>
+          <StackPanel x:Name="EngineFailure" Spacing="6" IsVisible="False">
+            <TextBlock Text="Latest fixes update failed" Foreground="#F7C568"/>
+            <SelectableTextBlock x:Name="EngineError" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="EngineRetry" Content="Try again"/>
+              <Button x:Name="UseStable" Content="Use stable"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- 05 Downbender updates -->
+      <TextBlock Classes="section" Text="05  ·  DOWNBENDER UPDATES"/>
+      <Border Classes="panel" x:Name="UpdatesPanel">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="title" Text="Automatically update Downbender"/>
+              <TextBlock Classes="note" Text="Installs new app versions automatically. You choose when to restart."/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="AutoUpdate" AutomationProperties.Name="Automatically update Downbender"/>
+          </Grid>
+          <Border Classes="rule"/>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="title" x:Name="UpdateTitle"/>
+            <SelectableTextBlock x:Name="UpdateDetail" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel x:Name="UpdateProgressPanel" Spacing="8" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption" x:Name="UpdateProgressTitle" Text="Updating Downbender"/>
+              <TextBlock Grid.Column="1" Classes="caption" x:Name="UpdatePercent"/>
+            </Grid>
+            <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="100"/>
+          </StackPanel>
+          <Button x:Name="UpdateAction" HorizontalAlignment="Left" ToolTip.ShowOnDisabled="True"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

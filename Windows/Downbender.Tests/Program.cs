@@ -14,7 +14,11 @@ internal static partial class Tests
 
     private static void Check(bool success, string description)
     {
-        if (!success) throw new Exception(description);
+        if (!success)
+        {
+            Console.WriteLine($"FAIL  {description}");
+            throw new Exception(description);
+        }
         Console.WriteLine($"PASS  {description}");
         passed++;
     }
@@ -32,6 +36,9 @@ internal static partial class Tests
         try
         {
             using var ui = HeadlessUnitTestSession.StartNew(typeof(Tests));
+            // Resumed on the thread pool whatever the outcome: a failed check completes this task on
+            // the session's own dispatcher thread, and disposing the session from there would wait
+            // for that thread forever instead of reporting the failure.
             await ui.Dispatch(async () =>
             {
                 await TestWindow(args.FirstOrDefault());
@@ -39,8 +46,14 @@ internal static partial class Tests
                 await TestProcessingGate();
                 await TestInterface();
                 await TestWiring();
+                await TestQueueParity();
+                await TestSettings();
+                await TestSurfaces();
+                await TestConnections();
+                await TestHardening();
+                await TestRenders(args.FirstOrDefault());
                 return true;
-            }, CancellationToken.None);
+            }, CancellationToken.None).ContinueWith(run => run, TaskScheduler.Default).Unwrap();
             TestParsing();
             await TestBrowser(args.ElementAtOrDefault(1));
             await TestBridge();

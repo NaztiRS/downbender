@@ -42,6 +42,9 @@ public sealed class EngineUpdater
     public const string ReleaseApi = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
     public const string DownloadBase = "https://github.com/yt-dlp/yt-dlp/releases/download/";
     public const string ChecksumsName = "SHA2-256SUMS";
+    /// <summary>The official nightly builds (macOS "latest fixes"): same assets and checksum file as stable.</summary>
+    public const string NightlyReleaseApi = "https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/releases/latest";
+    public const string NightlyDownloadBase = "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/";
     public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(1);
     public static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(1);
     public static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(90);
@@ -97,6 +100,27 @@ public sealed class EngineUpdater
 
     public bool UsesUpdatedEngine => Resolve().Updated;
 
+    /// <summary>The installed nightly yt-dlp ("latest fixes"), or null when none is installed.</summary>
+    public string? NightlyExecutablePath => ResolveNightly()?.Path;
+
+    /// <summary>Version of the installed nightly, or null when none is installed.</summary>
+    public string? NightlyVersion => ResolveNightly()?.Version;
+
+    public bool NightlyInstalled => ResolveNightly() != null;
+
+    /// <summary>True while <see cref="InstallNightlyAsync"/> runs.</summary>
+    public bool InstallingNightly { get; private set; }
+
+    /// <summary>
+    /// The yt-dlp a channel starts: "nightly" is the installed nightly, falling back to
+    /// <see cref="ExecutablePath"/> (stable: bundled or updated) when none is installed.
+    /// </summary>
+    public string ExecutablePathFor(string? channel) =>
+        channel == "nightly" && NightlyExecutablePath is { } nightly ? nightly : ExecutablePath;
+
+    /// <summary>Raised after the installed engines change (an update or a nightly install), on the worker thread.</summary>
+    public event Action? Changed;
+
     /// <summary>When GitHub last answered a check (successful or "already current").</summary>
     public DateTimeOffset? LastChecked { get { lock (sync) return state.LastCheck; } }
 
@@ -137,34 +161,15 @@ public sealed class EngineUpdater
                 return new(EngineUpdateStatus.UpToDate, current, latest);
             }
 
-            var asset = SelectAsset(release.Assets.Keys, architecture)
-                ?? throw new EngineUpdateException($"yt-dlp {latest} has no Windows build for {architecture}.");
-            string sums = await GetTextAsync(AssetUrl(latest, ChecksumsName), api: false, token);
-            string expected = ParseSha256Sums(sums, asset.Name)
-                ?? throw new EngineUpdateException($"The official checksum list doesn't contain {asset.Name}.");
-            if (release.Assets[asset.Name] is { } digest && digest != expected)
-                throw new EngineUpdateException("GitHub and the official checksum list disagree about the yt-dlp download.");
-
-            Directory.CreateDirectory(Root);
-            staging = Path.Combine(Root, "staging-" + Guid.NewGuid().ToString("N")[..8]);
-            Directory.CreateDirectory(staging);
-            string download = Path.Combine(staging, asset.Name);
-            if (await DownloadAsync(AssetUrl(latest, asset.Name), download, progress, token) != expected)
-                throw new EngineUpdateException("The downloaded yt-dlp failed its integrity check.");
-
-            // The new version is unpacked beside the active one; nothing points at it until it is proven.
-            string folder = $"{latest}-{Guid.NewGuid().ToString("N")[..8]}";
-            target = Path.Combine(versionsPath, folder);
-            Unpack(download, asset, target);
-            string reported = await readVersion(Path.Combine(target, ExecutableName), token);
-            if (CompareVersions(reported, latest) != 0)
-                throw new EngineUpdateException($"The downloaded yt-dlp reported version {Clip(reported)} instead of {latest}.");
+            (staging, target) = await InstallAsync(release, DownloadBase, latest, progress, token);
+            string folder = Path.GetFileName(target);
 
             // The switch: one atomic state.json replacement. The engine it supersedes is kept as
             // Previous because downloads that are running right now may still be using it.
             Mutate(s => { s.Previous = s.Active; s.Active = new(folder, latest); s.LastCheck = now; });
             target = null;
             PruneLocked();
+            Changed?.Invoke();
             return new(EngineUpdateStatus.Updated, ActiveVersion, latest);
         }
         catch (Exception error) when (!token.IsCancellationRequested)
@@ -176,6 +181,132 @@ public sealed class EngineUpdater
             if (target != null) TryDelete(target);
             if (staging != null) TryDelete(staging);
             gate.Release();
+        }
+    }
+
+
+    /// <summary>
+    /// Downloads, verifies and installs the latest official nightly yt-dlp (macOS "Try latest
+    /// fixes" / "Update latest fixes"), with the same guarantees as stable updates: the release's
+    /// SHA2-256SUMS and GitHub's digest must agree with the download, the new yt-dlp must report
+    /// the release's version, and only then does one atomic state.json replacement point the
+    /// nightly channel at it. The previous nightly is kept for downloads still running from it.
+    /// Never throws for network or verification problems (Failed, with Error and the previous
+    /// nightly kept); returns UpToDate when the installed nightly is already the latest.
+    /// <see cref="EngineUpdateResult.ActiveVersion"/> is the nightly version in use afterwards.
+    /// Nightly is only installed when asked: there are no automatic nightly checks, as on macOS.
+    /// </summary>
+    public async Task<EngineUpdateResult> InstallNightlyAsync(IProgress<double?>? progress = null, CancellationToken token = default)
+    {
+        await gate.WaitAsync(token);
+        string? staging = null, target = null, latest = null;
+        InstallingNightly = true;
+        Changed?.Invoke();
+        try
+        {
+            var release = ParseRelease(await GetTextAsync(new Uri(NightlyReleaseApi), api: true, token), allowPrerelease: true);
+            latest = release.Tag;
+            // Already the latest, but only if it still starts: a damaged nightly (part of _internal
+            // quarantined by an antivirus, say) is downloaded and installed again.
+            if (ResolveNightly() is { } installed && CompareVersions(latest, installed.Version) <= 0
+                && await StartsAsync(installed.Path, installed.Version, token))
+            {
+                nightlyValidated = installed.Version;
+                return new(EngineUpdateStatus.UpToDate, installed.Version, latest);
+            }
+            (staging, target) = await InstallAsync(release, NightlyDownloadBase, latest, progress, token, "nightly-");
+            string folder = Path.GetFileName(target);
+            Mutate(s => { s.NightlyPrevious = s.NightlyActive; s.NightlyActive = new(folder, latest); });
+            target = null;
+            nightlyValidated = latest;
+            PruneLocked();
+            return new(EngineUpdateStatus.Updated, latest, latest);
+        }
+        catch (Exception error) when (!token.IsCancellationRequested)
+        {
+            return new(EngineUpdateStatus.Failed, NightlyVersion, latest, Describe(error));
+        }
+        finally
+        {
+            if (target != null) TryDelete(target);
+            if (staging != null) TryDelete(staging);
+            InstallingNightly = false;
+            gate.Release();
+            Changed?.Invoke();
+        }
+    }
+
+    private string? nightlyValidated;
+
+    /// <summary>
+    /// Proves the installed nightly still starts by asking for its version, once per launch (as
+    /// macOS validates a persisted nightly choice). Returns the version, or null when nightly is
+    /// not installed or does not run — the caller then falls back to stable.
+    /// </summary>
+    public async Task<string?> ValidateNightlyAsync(CancellationToken token = default)
+    {
+        if (ResolveNightly() is not { } nightly) return null;
+        if (nightlyValidated == nightly.Version) return nightly.Version;
+        if (!await StartsAsync(nightly.Path, nightly.Version, token)) return null;
+        nightlyValidated = nightly.Version;
+        return nightly.Version;
+    }
+
+    // True when the yt-dlp at `path` runs and reports `version`.
+    private async Task<bool> StartsAsync(string path, string version, CancellationToken token)
+    {
+        try { return CompareVersions((await readVersion(path, token)).Trim(), version) == 0; }
+        catch (Exception) when (!token.IsCancellationRequested) { return false; }
+    }
+
+    /// <summary>Reads the version of the stable yt-dlp in use (bundled or updated) if it is not known yet.</summary>
+    public async Task<string?> RefreshVersionsAsync(CancellationToken token = default)
+    {
+        if (ActiveVersion is { } known) return known;
+        await gate.WaitAsync(token);
+        try { await RefreshBundledVersionAsync(token); }
+        finally { gate.Release(); }
+        Changed?.Invoke();
+        return ActiveVersion;
+    }
+
+    // Shared by stable updates and nightly installs: download the Windows build of exactly this
+    // release, verify it against the release's own checksum list (and GitHub's digest), unpack it
+    // into a new folder beside the others and prove it runs. Returns the staging and version
+    // folders; the caller deletes staging and either adopts or deletes the version folder.
+    private async Task<(string Staging, string Target)> InstallAsync(EngineRelease release, string downloadBase, string latest,
+        IProgress<double?>? progress, CancellationToken token, string prefix = "")
+    {
+        var asset = SelectAsset(release.Assets.Keys, architecture)
+            ?? throw new EngineUpdateException($"yt-dlp {latest} has no Windows build for {architecture}.");
+        string sums = await GetTextAsync(AssetUrl(downloadBase, latest, ChecksumsName), api: false, token);
+        string expected = ParseSha256Sums(sums, asset.Name)
+            ?? throw new EngineUpdateException($"The official checksum list doesn't contain {asset.Name}.");
+        if (release.Assets[asset.Name] is { } digest && digest != expected)
+            throw new EngineUpdateException("GitHub and the official checksum list disagree about the yt-dlp download.");
+
+        Directory.CreateDirectory(Root);
+        string staging = Path.Combine(Root, "staging-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(staging);
+        string target = Path.Combine(versionsPath, $"{prefix}{latest}-{Guid.NewGuid().ToString("N")[..8]}");
+        try
+        {
+            string download = Path.Combine(staging, asset.Name);
+            if (await DownloadAsync(AssetUrl(downloadBase, latest, asset.Name), download, progress, token) != expected)
+                throw new EngineUpdateException("The downloaded yt-dlp failed its integrity check.");
+
+            // The new version is unpacked beside the active one; nothing points at it until it is proven.
+            Unpack(download, asset, target);
+            string reported = await readVersion(Path.Combine(target, ExecutableName), token);
+            if (CompareVersions(reported, latest) != 0)
+                throw new EngineUpdateException($"The downloaded yt-dlp reported version {Clip(reported)} instead of {latest}.");
+            return (staging, target);
+        }
+        catch
+        {
+            TryDelete(target);
+            TryDelete(staging);
+            throw;
         }
     }
 
@@ -213,7 +344,8 @@ public sealed class EngineUpdater
     {
         HashSet<string> keep;
         lock (sync)
-            keep = new[] { state.Active?.Folder, state.Previous?.Folder }.OfType<string>()
+            keep = new[] { state.Active?.Folder, state.Previous?.Folder, state.NightlyActive?.Folder, state.NightlyPrevious?.Folder }
+                .OfType<string>()
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (string directory in Subdirectories(versionsPath, "*"))
             if (!keep.Contains(Path.GetFileName(directory))) TryDelete(directory);
@@ -265,6 +397,17 @@ public sealed class EngineUpdater
         }
     }
 
+    private (string Path, string Version)? ResolveNightly()
+    {
+        lock (sync)
+        {
+            if (state.NightlyActive is not { } nightly || !IsPlainName(nightly.Folder) || ParseVersion(nightly.Version) == null)
+                return null;
+            string executable = Path.Combine(versionsPath, nightly.Folder, ExecutableName);
+            return File.Exists(executable) ? (executable, nightly.Version) : null;
+        }
+    }
+
     private static bool IsPlainName(string name) =>
         name.Length > 0 && name == Path.GetFileName(name) && name is not ("." or "..")
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
@@ -292,8 +435,8 @@ public sealed class EngineUpdater
         catch (Exception) when (!token.IsCancellationRequested) { }
     }
 
-    private static Uri AssetUrl(string tag, string name) =>
-        new(DownloadBase + Uri.EscapeDataString(tag) + "/" + Uri.EscapeDataString(name));
+    private static Uri AssetUrl(string downloadBase, string tag, string name) =>
+        new(downloadBase + Uri.EscapeDataString(tag) + "/" + Uri.EscapeDataString(name));
 
     private static HttpRequestMessage Request(Uri url, bool api)
     {
@@ -441,6 +584,8 @@ public sealed class EngineUpdater
     {
         public InstalledEngine? Active { get; set; }
         public InstalledEngine? Previous { get; set; }
+        public InstalledEngine? NightlyActive { get; set; }
+        public InstalledEngine? NightlyPrevious { get; set; }
         public DateTimeOffset? LastCheck { get; set; }
         public DateTimeOffset? LastAttempt { get; set; }
         public string? BundledStamp { get; set; }
@@ -512,8 +657,11 @@ public sealed class EngineUpdater
         return available.Contains(archive) ? new(archive, true) : available.Contains(single) ? new(single, false) : null;
     }
 
-    /// <summary>Reads the tag and asset names/digests from GitHub's releases/latest response.</summary>
-    public static EngineRelease ParseRelease(string json)
+    /// <summary>
+    /// Reads the tag and asset names/digests from GitHub's releases/latest response. Prereleases are
+    /// refused unless <paramref name="allowPrerelease"/> (the nightly repository); drafts always are.
+    /// </summary>
+    public static EngineRelease ParseRelease(string json, bool allowPrerelease = false)
     {
         using var document = JsonDocument.Parse(json);
         var release = document.RootElement;
@@ -522,7 +670,7 @@ public sealed class EngineUpdater
         if (ParseVersion(tag) == null)
             throw new EngineUpdateException($"GitHub reported an unexpected yt-dlp version: {Clip(tag)}");
         if (release.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True
-            || release.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True)
+            || !allowPrerelease && release.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True)
             throw new EngineUpdateException($"yt-dlp {tag} is not a stable release.");
 
         var assets = new Dictionary<string, string?>(StringComparer.Ordinal);

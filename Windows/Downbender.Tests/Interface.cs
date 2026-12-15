@@ -74,12 +74,6 @@ internal static partial class Tests
             await TestClosing();
             TestDamagedQueue();
         }
-        catch (Exception error)
-        {
-            // The headless session can stall while unwinding, so report the failure right away.
-            Console.WriteLine("FAIL  " + error.Message);
-            throw;
-        }
         finally
         {
             // A failed check must not leave dialogs open: the headless session would never finish.
@@ -343,6 +337,7 @@ internal static partial class Tests
     private static async Task TestBridge()
     {
         string pipe = "DownbenderTest" + Guid.NewGuid().ToString("N")[..10];
+        int requests = 0;
         async Task<JsonElement> Host(string url)
         {
             byte[] json = JsonSerializer.SerializeToUtf8Bytes(new { command = "enqueue", url });
@@ -359,19 +354,29 @@ internal static partial class Tests
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var answers = new Queue<BridgeAnswer>([BridgeAnswer.Accepted, BridgeAnswer.Busy, BridgeAnswer.Closing]);
         Exception? trouble = null;
-        var server = BrowserBridge.ListenAsync(_ => answers.Dequeue(), stop.Token, e => trouble = e, pipe);
+        int instances = 0;
+        var server = BrowserBridge.ListenAsync(_ => answers.Dequeue(), stop.Token, e => trouble = e, pipe,
+            () => Interlocked.Increment(ref instances));
+        // Each host waits for a fresh pipe instance. On macOS and Linux a pipe is a socket that
+        // accepts a connection before the previous instance is gone, and closing that instance then
+        // drops the new connection, which made "closing" fail now and then; Windows waits instead.
+        async Task<JsonElement> Next(string url)
+        {
+            int wanted = ++requests;
+            for (int i = 0; i < 500 && Volatile.Read(ref instances) < wanted; i++) await Task.Delay(10);
+            return await Host(url);
+        }
         await Task.Delay(400);
-        Check(!server.IsCompleted, "Keep listening while the pipe name is still taken");
+        Check(!server.IsCompleted && Volatile.Read(ref instances) == 0, "Keep listening while the pipe name is still taken");
         blocker.Dispose();
-        await Task.Delay(1200);
 
-        var accepted = await Host("https://example.org/video");
+        var accepted = await Next("https://example.org/video");
         Check(accepted.GetProperty("ok").GetBoolean() && !accepted.GetProperty("confirmed").GetBoolean()
             && accepted.GetProperty("review").GetBoolean(), "Tell the extension the link waits for review");
-        var busy = await Host("https://example.org/video");
+        var busy = await Next("https://example.org/video");
         Check(!busy.GetProperty("ok").GetBoolean() && busy.GetProperty("message").GetString()!.Contains("busy"),
             "Explain a busy window to the extension");
-        var closing = await Host("https://example.org/video");
+        var closing = await Next("https://example.org/video");
         Check(!closing.GetProperty("ok").GetBoolean() && closing.GetProperty("message").GetString()!.Contains("closing"),
             "Explain a closing window to the extension");
         Check(trouble == null, "Do not report a short pipe outage");

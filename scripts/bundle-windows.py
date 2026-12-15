@@ -259,22 +259,26 @@ def licenses(assets_path):
 
 EXTENSION_README = """# Downbender Companion for Windows
 
-Sends links from Google Chrome or Microsoft Edge to Downbender.
+Sends links from Google Chrome, Brave, Microsoft Edge or Chromium to Downbender.
 
-1. In Downbender, click **Browser extension**, then **Connect**. Downbender registers its helper
-   for your Windows account, opens this folder and copies its path.
-2. Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge) and turn on
-   **Developer mode**.
+1. In Downbender, click **Browser extension**, choose your browser and click
+   **Install extension**. Downbender connects its helper to that browser for your Windows
+   account, opens this folder, copies its path and opens the browser's extensions page.
+2. In the extensions page (`chrome://extensions`, `brave://extensions` or `edge://extensions`),
+   turn on **Developer mode**.
 3. Click **Load unpacked** and select this folder. The installed app keeps it inside AppData,
    which Windows hides: if the folder picker doesn't show it, paste the copied path into the
    **Folder** box and click **Select Folder**.
-4. Keep Downbender open to receive links.
+4. Keep Downbender open to receive links. The browser now shows as **Connected** in
+   **Browser extension**.
+
+Brave and Chromium share one connection on Windows: connecting one connects both.
 
 After Downbender updates, click **Reload** on **Downbender Companion** in the extensions page,
 then reload open video pages.
 
 To remove it, remove Downbender Companion in the browser, then click **Browser extension** in
-Downbender and choose **Disconnect**.
+Downbender, choose the browser and click **Disconnect**.
 """
 
 

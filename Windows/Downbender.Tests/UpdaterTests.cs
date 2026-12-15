@@ -286,7 +286,7 @@ internal static partial class Tests
         var updater = new Downbender.AppUpdater();
         Check(!updater.IsInstalled && updater.State == Downbender.AppUpdater.Phase.Unavailable && updater.CurrentVersion == null,
             "Treat a run outside a Velopack installation as not updatable");
-        Check(!await updater.CheckAndDownloadAsync() && updater.State == Downbender.AppUpdater.Phase.Unavailable && !updater.IsReadyToApply,
+        Check(!await updater.DownloadAvailableAsync() && updater.State == Downbender.AppUpdater.Phase.Unavailable && !updater.IsReadyToApply,
             "Skip app update checks outside a Velopack installation");
         updater.ApplyOnExit();
         updater.ApplyAndRestart();

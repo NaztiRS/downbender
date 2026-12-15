@@ -12,6 +12,30 @@
       <Setter Property="Background" Value="#26424E"/>
       <Setter Property="Foreground" Value="#91ADBA"/>
     </Style>
+    <!-- Not "accent": that is Fluent's own button theme, which would paint a solid cyan background. -->
+    <Style Selector="Button.cyan">
+      <Setter Property="Foreground" Value="{StaticResource Cyan}"/>
+    </Style>
+    <Style Selector="Button.nightly">
+      <Setter Property="Foreground" Value="#B493FF"/>
+    </Style>
+    <Style Selector="Button.warning">
+      <Setter Property="Foreground" Value="#F7C568"/>
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="4,2"/>
+      <Setter Property="Foreground" Value="{StaticResource Cyan}"/>
+      <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
     <Style Selector="Border.row">
       <Setter Property="Background" Value="#131316"/>
       <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
@@ -23,8 +47,23 @@
     <Style Selector="Border.row.active">
       <Setter Property="BorderBrush" Value="{StaticResource Cyan}"/>
     </Style>
+    <!-- Where a dragged download will land: a cyan edge above or below the row under the pointer. -->
+    <Style Selector="Border.row.dropabove">
+      <Setter Property="BorderBrush" Value="{StaticResource Cyan}"/>
+      <Setter Property="BorderThickness" Value="1,3,1,1"/>
+    </Style>
+    <Style Selector="Border.row.dropbelow">
+      <Setter Property="BorderBrush" Value="{StaticResource Cyan}"/>
+      <Setter Property="BorderThickness" Value="1,1,1,3"/>
+    </Style>
     <Style Selector="Border.row.failed TextBlock.detail">
       <Setter Property="Foreground" Value="#FF827C"/>
+    </Style>
+    <Style Selector="Border.row.complete TextBlock.detail">
+      <Setter Property="Foreground" Value="#77D897"/>
+    </Style>
+    <Style Selector="Border.row.mismatch TextBlock.detail">
+      <Setter Property="Foreground" Value="#F7C568"/>
     </Style>
     <Style Selector="Border.row.complete ProgressBar">
       <Setter Property="Foreground" Value="#77D897"/>
@@ -37,25 +76,71 @@
       <Setter Property="Background" Value="#303135"/>
       <Setter Property="Height" Value="4"/>
     </Style>
-    <Style Selector="Grid#Counts TextBlock">
+    <!-- Queue filters (macOS sidebar): a dot, the label and a two-digit count; a selected filter is tinted. -->
+    <Style Selector="ToggleButton.filter">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="8,7"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
       <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="12"/>
     </Style>
-    <Style Selector="Grid#Counts Ellipse">
+    <Style Selector="ToggleButton.filter Ellipse">
       <Setter Property="Width" Value="7"/>
       <Setter Property="Height" Value="7"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.filter TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.filter:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1C1D21"/>
+      <Setter Property="BorderBrush" Value="#46474D"/>
+      <Setter Property="Foreground" Value="#F3F4F6"/>
+    </Style>
+    <Style Selector="ToggleButton.filter:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="#F3F4F6"/>
+    </Style>
+    <Style Selector="ToggleButton.filter.active:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2480DBF8"/>
+      <Setter Property="BorderBrush" Value="#80DBF8"/>
+    </Style>
+    <Style Selector="ToggleButton.filter.paused:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#24F7C568"/>
+      <Setter Property="BorderBrush" Value="#F7C568"/>
+    </Style>
+    <Style Selector="ToggleButton.filter.complete:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2477D897"/>
+      <Setter Property="BorderBrush" Value="#77D897"/>
+    </Style>
+    <Style Selector="ToggleButton.filter.failed:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#24FF827C"/>
+      <Setter Property="BorderBrush" Value="#FF827C"/>
     </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto,Auto">
     <Border x:Name="Header" Padding="20,18" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
-      <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10" ColumnSpacing="12">
+      <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" RowSpacing="10" ColumnSpacing="12">
         <TextBlock Classes="caption" Text="ADD RESOURCE"/>
-        <TextBlock Grid.ColumnSpan="2" Classes="caption" Text="PASTE URL  ·  PRESS ENTER" HorizontalAlignment="Right"/>
+        <TextBlock Grid.ColumnSpan="3" Classes="caption" Text="PASTE URL  ·  PRESS ENTER" HorizontalAlignment="Right"/>
         <TextBox x:Name="Address" Grid.Row="1" AutomationProperties.Name="Download links" AcceptsReturn="True"
                  FontFamily="{StaticResource Mono}" VerticalContentAlignment="Center" MinHeight="40" MaxHeight="90"
-                 Padding="12,8" TextChanged="AddressChanged"/>
+                 Padding="12,8" TextChanged="AddressChanged">
+          <TextBox.InnerRightContent>
+            <Button x:Name="ClearLink" Classes="toolbar" Padding="8" Margin="0,0,2,0" VerticalAlignment="Center"
+                    IsVisible="{Binding #Address.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Click="ClearLinkClicked" ToolTip.Tip="Clear link" AutomationProperties.Name="Clear link">
+              <PathIcon Width="10" Height="10" Foreground="{StaticResource Muted}"
+                        Data="M 1.4 0 L 8 6.6 14.6 0 16 1.4 9.4 8 16 14.6 14.6 16 8 9.4 1.4 16 0 14.6 6.6 8 0 1.4 Z"/>
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
         <TextBlock Grid.Row="1" Text="Paste one or more links…" IsHitTestVisible="False" Margin="14,0"
                    IsVisible="{Binding #Address.Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                    VerticalAlignment="Center" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Muted}"/>
@@ -65,6 +150,12 @@
             <PathIcon Width="14" Height="14" Data="M 7 0 L 9 0 9 12 14 7 15.5 8.5 8 16 0.5 8.5 2 7 7 12 Z"/>
             <TextBlock Text="Execute"/>
           </StackPanel>
+        </Button>
+        <!-- The macOS toolbar's gear: Settings, also Ctrl+, -->
+        <Button Grid.Row="1" Grid.Column="2" x:Name="SettingsButton" Click="SettingsClicked" Width="40" Height="40" Padding="0"
+                VerticalAlignment="Bottom" ToolTip.Tip="Settings (Ctrl+,)" AutomationProperties.Name="Settings">
+          <PathIcon Width="18" Height="18"
+                    Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/>
         </Button>
       </Grid>
     </Border>
@@ -90,23 +181,45 @@
               <TextBlock Classes="caption" Text="TRANSFER STATE"/>
               <TextBlock x:Name="Total" Margin="0,12,0,0" FontSize="48" FontFamily="{StaticResource Mono}"/>
               <TextBlock x:Name="TotalLabel" Classes="caption"/>
-              <Grid x:Name="Counts" ColumnDefinitions="16,*,Auto" RowDefinitions="34,34,34,34,34" Margin="0,14,0,0">
-                <Ellipse Fill="#80DBF8"/>
-                <TextBlock Grid.Column="1" Text="Active"/>
-                <TextBlock Grid.Column="2" x:Name="ActiveCount"/>
-                <Ellipse Grid.Row="1" Fill="#ADB0C4"/>
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="Queued"/>
-                <TextBlock Grid.Row="1" Grid.Column="2" x:Name="QueuedCount"/>
-                <Ellipse Grid.Row="2" Fill="#F7C568"/>
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="Paused"/>
-                <TextBlock Grid.Row="2" Grid.Column="2" x:Name="PausedCount"/>
-                <Ellipse Grid.Row="3" Fill="#77D897"/>
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="Complete"/>
-                <TextBlock Grid.Row="3" Grid.Column="2" x:Name="CompleteCount"/>
-                <Ellipse Grid.Row="4" Fill="#FF827C"/>
-                <TextBlock Grid.Row="4" Grid.Column="1" Text="Failed"/>
-                <TextBlock Grid.Row="4" Grid.Column="2" x:Name="FailedCount"/>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,20,0,8" MinHeight="24">
+                <TextBlock Classes="caption" Text="FILTERS" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="ResetFilters" Classes="link" Content="RESET" IsVisible="False"
+                        Click="ResetFiltersClicked" AutomationProperties.Name="Clear queue filters"/>
               </Grid>
+              <StackPanel x:Name="Filters" Spacing="5">
+                <ToggleButton x:Name="ActiveFilter" Classes="filter active" Tag="{x:Static core:QueueFilter.Active}"
+                              IsCheckedChanged="FilterChanged" ToolTip.Tip="Show running and waiting downloads">
+                  <Grid ColumnDefinitions="15,*,Auto">
+                    <Ellipse Fill="#80DBF8"/>
+                    <TextBlock Grid.Column="1" Text="ACTIVE"/>
+                    <TextBlock Grid.Column="2" x:Name="ActiveCount"/>
+                  </Grid>
+                </ToggleButton>
+                <ToggleButton x:Name="PausedFilter" Classes="filter paused" Tag="{x:Static core:QueueFilter.Paused}"
+                              IsCheckedChanged="FilterChanged" ToolTip.Tip="Show paused downloads">
+                  <Grid ColumnDefinitions="15,*,Auto">
+                    <Ellipse Fill="#F7C568"/>
+                    <TextBlock Grid.Column="1" Text="PAUSED"/>
+                    <TextBlock Grid.Column="2" x:Name="PausedCount"/>
+                  </Grid>
+                </ToggleButton>
+                <ToggleButton x:Name="CompleteFilter" Classes="filter complete" Tag="{x:Static core:QueueFilter.Complete}"
+                              IsCheckedChanged="FilterChanged" ToolTip.Tip="Show finished downloads">
+                  <Grid ColumnDefinitions="15,*,Auto">
+                    <Ellipse Fill="#77D897"/>
+                    <TextBlock Grid.Column="1" Text="COMPLETE"/>
+                    <TextBlock Grid.Column="2" x:Name="CompleteCount"/>
+                  </Grid>
+                </ToggleButton>
+                <ToggleButton x:Name="FailedFilter" Classes="filter failed" Tag="{x:Static core:QueueFilter.Failed}"
+                              IsCheckedChanged="FilterChanged" ToolTip.Tip="Show failed downloads and links">
+                  <Grid ColumnDefinitions="15,*,Auto">
+                    <Ellipse Fill="#FF827C"/>
+                    <TextBlock Grid.Column="1" Text="FAILED"/>
+                    <TextBlock Grid.Column="2" x:Name="FailedCount"/>
+                  </Grid>
+                </ToggleButton>
+              </StackPanel>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
@@ -126,12 +239,17 @@
             </StackPanel>
           </DockPanel>
         </Border>
-        <Grid Grid.Row="1" Margin="18,5,8,6">
+        <DockPanel Grid.Row="1" Margin="18,5,8,6">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+            <Button x:Name="RetryStable" Classes="toolbar cyan" Content="Retry failed · Stable" Click="RetryStableClicked" IsVisible="False"/>
+            <Button x:Name="RetryNightly" Classes="toolbar nightly" Content="Retry failed · Nightly" Click="RetryNightlyClicked" IsVisible="False"/>
+            <Button x:Name="Clear" Classes="toolbar warning" Content="Clear finished" Click="ClearClicked"
+                    ToolTip.Tip="Remove finished, failed and cancelled downloads from the list; downloaded files are kept"/>
+          </StackPanel>
           <TextBlock Classes="caption" Text="ITEM / STATUS / TRANSFER" VerticalAlignment="Center"/>
-          <Button x:Name="Clear" Classes="toolbar" Content="Clear finished" HorizontalAlignment="Right" Click="ClearClicked"/>
-        </Grid>
+        </DockPanel>
         <ListBox x:Name="Rows" Grid.Row="2" Background="Transparent" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 AutomationProperties.Name="Downloads">
+                 AutomationProperties.Name="Downloads" DragDrop.AllowDrop="True">
           <ListBox.Styles>
             <Style Selector="ListBoxItem" x:DataType="core:Download">
               <!-- Screen readers announce each row by its title and state. -->
@@ -151,18 +269,24 @@
           </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="core:Download">
+              <!-- A click on a finished row shows its file; dragging it hands the file to Explorer or another
+                   app, and dragging a waiting row changes its turn (Alt+Up / Alt+Down from the keyboard). -->
               <Border Classes="row" Classes.active="{Binding IsActive}" Classes.failed="{Binding IsFailed}"
-                      Classes.complete="{Binding IsComplete}" Classes.paused="{Binding IsPaused}">
+                      Classes.complete="{Binding IsComplete}" Classes.paused="{Binding IsPaused}"
+                      Classes.mismatch="{Binding IsMismatch}">
+                <Border.ContextMenu>
+                  <ContextMenu Opening="RowMenuOpening"/>
+                </Border.ContextMenu>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
                   <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"/>
-                      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Format}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Chip}" VerticalAlignment="Center"/>
                     </Grid>
                     <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding Indeterminate}"/>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                       <TextBlock Text="{Binding State}" FontFamily="{StaticResource Mono}" FontSize="12"/>
-                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="caption detail" ToolTip.Tip="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="caption detail" ToolTip.Tip="{Binding DetailTip}" TextTrimming="CharacterEllipsis"/>
                     </Grid>
                   </StackPanel>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
@@ -177,8 +301,25 @@
                     </Button>
                     <Button IsVisible="{Binding CanCancel}" Content="Cancel" Click="JobCancel"
                             AutomationProperties.Name="{Binding Title, StringFormat='Cancel: {0}'}"/>
+                    <!-- macOS sparkles button: retry a broken extractor with the other yt-dlp engine. -->
+                    <Button Classes="icon cyan" IsVisible="{Binding RecoveryLabel, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            IsEnabled="{Binding !Stopping}" Click="JobRecovery" ToolTip.Tip="{Binding RecoveryLabel}">
+                      <AutomationProperties.Name>
+                        <MultiBinding StringFormat="{}{0}: {1}">
+                          <Binding Path="RecoveryLabel"/>
+                          <Binding Path="Title"/>
+                        </MultiBinding>
+                      </AutomationProperties.Name>
+                      <PathIcon Width="15" Height="15"
+                                Data="M9,1 L10.6,6.4 16,8 10.6,9.6 9,15 7.4,9.6 2,8 7.4,6.4 Z M18,12 L18.9,14.6 21.5,15.5 18.9,16.4 18,19 17.1,16.4 14.5,15.5 17.1,14.6 Z M18,1 L18.6,2.9 20.5,3.5 18.6,4.1 18,6 17.4,4.1 15.5,3.5 17.4,2.9 Z"/>
+                    </Button>
+                    <Button Classes="icon" IsVisible="{Binding IsFailed}" Click="JobDiagnostics" ToolTip.Tip="Show error diagnostics"
+                            AutomationProperties.Name="{Binding Title, StringFormat='Show error diagnostics: {0}'}">
+                      <PathIcon Width="16" Height="16"
+                                Data="M10,0 A10,10 0 1,1 9.99,0 Z M10,1.8 A8.2,8.2 0 1,0 10.01,1.8 Z M9,8.5 H11 V15 H9 Z M10,4.6 A1.25,1.25 0 1,1 9.99,4.6 Z"/>
+                    </Button>
                     <Button IsVisible="{Binding Settled}" IsEnabled="{Binding !Stopping}" Content="Remove" Click="JobRemove"
-                            AutomationProperties.Name="{Binding Title, StringFormat='Remove: {0}'}"/>
+                            ToolTip.Tip="Remove from list" AutomationProperties.Name="{Binding Title, StringFormat='Remove: {0}'}"/>
                   </StackPanel>
                 </Grid>
               </Border>
@@ -191,13 +332,25 @@
           <TextBlock Text="Ready to download" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center"/>
           <TextBlock Text="Paste or drop a video, playlist or file link." Foreground="{StaticResource Muted}"/>
         </StackPanel>
+        <StackPanel Grid.Row="2" x:Name="FilteredEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
+                    Margin="0,0,0,50" IsVisible="False">
+          <TextBlock Text="No items match these filters" FontFamily="{StaticResource Mono}" FontWeight="SemiBold"
+                     HorizontalAlignment="Center"/>
+          <Button x:Name="ResetFiltersEmpty" Classes="link" Content="Reset filters" HorizontalAlignment="Center"
+                  FontWeight="SemiBold" Click="ResetFiltersClicked"/>
+        </StackPanel>
+        <!-- The completion banner floats here, over the bottom of the queue (CompletionBanner). -->
+        <Panel Grid.Row="2" x:Name="BannerHost"/>
       </Grid>
     </Grid>
-    <!-- A downloaded Downbender update waits here until the app restarts or closes. -->
+    <!-- A downloaded Downbender update waits here until the app restarts or closes; with automatic
+         updates off, a version found by the daily check is offered here first. -->
     <Border x:Name="UpdateBar" Grid.Row="2" Background="#151518" BorderBrush="{StaticResource Line}"
             BorderThickness="0,1,0,0" Padding="18,4" IsVisible="False">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+          <Button x:Name="UpdateNowButton" Classes="toolbar" Content="Update" Click="UpdateNowClicked"
+                  Foreground="{StaticResource Cyan}" IsVisible="False" AutomationProperties.Name="Update Downbender"/>
           <Button x:Name="RestartButton" Classes="toolbar" Content="Restart to update" Click="RestartClicked"
                   Foreground="{StaticResource Cyan}"/>
           <Button x:Name="LaterButton" Classes="toolbar" Content="Later" Click="LaterClicked"
@@ -208,9 +361,13 @@
                    AutomationProperties.LiveSetting="Polite"/>
       </DockPanel>
     </Border>
+    <!-- Notices (ShowNotice); the completion banner floats over the queue instead (CompletionBanner). -->
     <Border x:Name="Notice" Grid.Row="3" Background="#212228" Padding="18,10" IsVisible="False">
       <DockPanel>
-        <Button DockPanel.Dock="Right" x:Name="Dismiss" Classes="toolbar" Content="Dismiss" Click="DismissClicked"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+          <Button x:Name="NoticeAction" Classes="toolbar cyan" Click="NoticeActionClicked" IsVisible="False"/>
+          <Button x:Name="Dismiss" Classes="toolbar" Content="Dismiss" Click="DismissClicked"/>
+        </StackPanel>
         <TextBlock x:Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                    AutomationProperties.LiveSetting="Polite"/>
       </DockPanel>

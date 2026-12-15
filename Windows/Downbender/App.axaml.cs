@@ -10,6 +10,18 @@ namespace Downbender;
 
 public partial class App : Application
 {
+    // The downbender:// link this process was opened with, handled once the window is open.
+    private static DeepLink? startupLink;
+
+    /// <summary>
+    /// The settings, loaded once at startup (Preferences.Load) and shared: MainWindow receives them
+    /// in its constructor, and the settings window, tray and notifications use this same instance.
+    /// Unsaved defaults in tests and the startup check.
+    /// </summary>
+    public Preferences Preferences { get; private set; } = new();
+
+    internal static App? Instance => Current as App;
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -30,9 +42,12 @@ public partial class App : Application
         // FastCallback hooks end the process right after them and are stopped after 30 seconds.
         if (OperatingSystem.IsWindows()) velopack = velopack.OnBeforeUninstallFastCallback(_ => Uninstalling());
         velopack.Run();
+        // Windows opens downbender:// links (other apps, Downbender's notifications) with the link
+        // as the only argument; anything else is not a link.
+        startupLink = DeepLink.FromArguments(args);
         // Opened again from the Start menu or the desktop while it runs: bring the open window
-        // forward and stop here, before a second window appears.
-        if (OperatingSystem.IsWindows() && args is not ["--smoke-test"] && RunningCopy.ShowRunning()) return 0;
+        // forward, or hand it the link, and stop here, before a second window appears.
+        if (OperatingSystem.IsWindows() && args is not ["--smoke-test"] && RunningCopy.ShowRunning(startupLink)) return 0;
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 
@@ -46,6 +61,10 @@ public partial class App : Application
             // Another copy (a portable one) may have taken over the browser connection; leave it.
             try { if (BrowserBridge.Registration() == BridgeRegistration.Current) BrowserBridge.Register(false); }
             catch (Exception) { }
+            // The same for downbender://, which only goes if it still opens this copy.
+            try { UrlScheme.Unregister(); }
+            catch (Exception) { }
+            WindowsToasts.Forget();
         }
         // Moving first proves no yt-dlp is running from it (Windows refuses to move a folder in
         // use), so a half-deleted engine is never left behind for another copy to start.
@@ -95,17 +114,33 @@ public partial class App : Application
         }
         desktop.Exit += (_, _) => guard.Dispose();
         string path = Path.Combine(root, "queue.json");
+        MainWindow window;
+        Session session;
         try
         {
-            var (session, notice) = OpenQueue(path);
+            string? notice;
+            (session, notice) = OpenQueue(path);
             // yt-dlp updates are Windows builds. Elsewhere (development) the bundled copy is used as is.
             var engine = OperatingSystem.IsWindows() ? new EngineUpdater(MediaClient.BundledYtDlp(MainWindow.Tools)) : null;
-            return new MainWindow(session, path, notice, new AppUpdater(), engine) { Live = true };
+            var app = Instance!;
+            app.Preferences = Preferences.Load(Preferences.DefaultPath);
+            window = new MainWindow(session, path, notice, new AppUpdater(), engine, app.Preferences) { Live = true };
         }
         catch (Exception error)
         {
             return Message($"Downbender cannot read its saved queue:\n{path}\n\n{error.Message}");
         }
+        // Follows this copy if Downbender moved, like the browser connection.
+        if (OperatingSystem.IsWindows())
+        {
+            try { UrlScheme.Register(); }
+            catch (Exception) { }
+        }
+        // The tray icon, completion notices, clipboard offer and links of the real window.
+        var surfaces = new Surfaces(window, session, Instance!.Preferences, system: true, startupLink);
+        startupLink = null;
+        desktop.Exit += (_, _) => surfaces.Dispose();
+        return window;
     }
 
     // A damaged queue never keeps Downbender from starting: Core keeps a copy of the old file and
