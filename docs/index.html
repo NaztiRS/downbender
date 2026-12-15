@@ -226,10 +226,8 @@
       max-width: none;
       object-fit: cover;
       object-position: right center;
-      filter: brightness(.72) contrast(1.75);
       transform: translate3d(var(--hero-art-x), var(--hero-art-y), 0) scale(var(--hero-art-scale));
       transform-origin: center;
-      will-change: transform;
     }
 
     .hero-art-layer::after {
@@ -971,7 +969,6 @@
       place-items: center;
       overflow: visible;
       pointer-events: none;
-      mix-blend-mode: screen;
     }
 
     .install-art img {
@@ -979,10 +976,8 @@
       max-width: none;
       margin: 0;
       opacity: 1;
-      filter: brightness(.72) contrast(1.8);
       transform: translate(var(--install-art-x), var(--install-art-y)) scale(var(--install-art-scale));
       transform-origin: center;
-      will-change: transform;
     }
 
     /* Footer */
@@ -1241,7 +1236,7 @@
 
   <header class="hero" id="top">
     <div class="hero-art-layer" aria-hidden="true">
-      <img src="assets/hero-wide-command.png?v=dark-graphite" alt="" width="1916" height="821">
+      <img src="assets/hero-wide-alpha.png" alt="" width="1916" height="821">
     </div>
 
     <div class="hero-inner wrap">
@@ -1522,7 +1517,7 @@
 
         <div class="install-art">
           <div class="install-art-visual">
-            <img src="assets/bending-command.png?v=dark-graphite" alt="" width="1672" height="941" loading="lazy" decoding="async">
+            <img src="assets/bending-alpha.png" alt="" width="1672" height="941" loading="lazy" decoding="async">
           </div>
         </div>
       </div>
