@@ -18,6 +18,7 @@ internal static partial class Tests
         TestLinuxBrowserFolders();
         TestLinuxBrowserSearch();
         TestLinuxCaller();
+        TestLinuxNotifications();
         await Task.CompletedTask;
     }
 
@@ -185,6 +186,30 @@ internal static partial class Tests
         await Close(dialog);
         owner.Close();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void TestLinuxNotifications()
+    {
+        var job = Guid.NewGuid();
+        var content = new ToastContent("Download complete", "Clip", DeepLink.ShowWindow, "Show in folder", DeepLink.Reveal(job));
+        Check(FreedesktopNotifications.Actions(content).SequenceEqual(["default", "Open Downbender", "action", "Show in folder"]),
+            "Offer the notification's click and its button to the desktop");
+        Check(FreedesktopNotifications.Target(content, "default") == DeepLink.ShowWindow
+              && FreedesktopNotifications.Target(content, "action") == DeepLink.Reveal(job)
+              && FreedesktopNotifications.Target(content, "other") == null, "Follow the notification's click and its button");
+
+        const string complete = "/usr/share/sounds/freedesktop/stereo/complete.oga";
+        const string warning = "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga";
+        string[] dirs = ["/usr/local/bin", "/usr/bin"];
+        Func<string, bool> Has(params string[] files) => files.Contains;
+        Check(LinuxSounds.Command(true, Has("/usr/bin/pw-play", "/usr/bin/paplay", complete), dirs)!
+              .SequenceEqual(["/usr/bin/pw-play", complete]), "Play the completion sound with PipeWire first");
+        Check(LinuxSounds.Command(false, Has("/usr/bin/paplay", warning), dirs)!.SequenceEqual(["/usr/bin/paplay", warning]),
+            "Play the failure sound with PulseAudio");
+        Check(LinuxSounds.Command(true, Has("/usr/bin/canberra-gtk-play", complete), dirs)!
+              .SequenceEqual(["/usr/bin/canberra-gtk-play", "-f", complete]), "Fall back to the desktop's sound player");
+        Check(LinuxSounds.Command(true, Has(complete), dirs) == null && LinuxSounds.Command(true, Has("/usr/bin/pw-play"), dirs) == null,
+            "Stay silent without a player or a sound");
     }
 
     private static void TestLinuxCaller()

@@ -320,10 +320,6 @@ public static class BrowserBridge
         return null;
     }
 
-    /// <summary>The folders of the PATH.</summary>
-    internal static string[] PathDirs() =>
-        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
-
     // The executables of HKLM/HKCU\SOFTWARE\Clients\StartMenuInternet\*\shell\open\command.
     [SupportedOSPlatform("windows")]
     private static List<string> RegisteredBrowsers()

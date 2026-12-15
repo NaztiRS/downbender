@@ -153,13 +153,17 @@ internal sealed class Notifier(Preferences preferences)
     }
 }
 
-/// <summary>Completion sounds from the Windows sound scheme, so they follow the user's choices and volume.</summary>
+/// <summary>
+/// Completion sounds from the Windows sound scheme, so they follow the user's choices and volume; on
+/// Linux from the freedesktop sound theme.
+/// </summary>
 internal static class Chimes
 {
     private const uint Async = 0x1, NoDefault = 0x2, Alias = 0x10000, SystemSound = 0x200000;
 
     public static void Play(bool success)
     {
+        if (OperatingSystem.IsLinux()) LinuxSounds.Play(success);
         if (!OperatingSystem.IsWindows()) return;
         try { PlaySound(success ? "Notification.Default" : "SystemExclamation", IntPtr.Zero, Alias | Async | NoDefault | SystemSound); }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }

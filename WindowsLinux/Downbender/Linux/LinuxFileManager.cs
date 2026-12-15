@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Tmds.DBus.Protocol;
 
 namespace Downbender;
@@ -11,7 +10,7 @@ internal static class LinuxFileManager
 {
     public static void Reveal(string path) => _ = RevealAsync(path);
 
-    public static void Open(string folder) => Start(OpenCommand(folder));
+    public static void Open(string folder) => LinuxDesktop.Start(OpenCommand(folder));
 
     internal static string FileUri(string path) =>
         "file://" + string.Join("/", Path.GetFullPath(path).Split('/').Select(Uri.EscapeDataString));
@@ -40,12 +39,5 @@ internal static class LinuxFileManager
         writer.WriteArray(new[] { FileUri(path) });
         writer.WriteString("");
         return writer.CreateMessage();
-    }
-
-    internal static void Start(string[] command)
-    {
-        var start = new ProcessStartInfo(command[0]) { UseShellExecute = false };
-        foreach (string argument in command[1..]) start.ArgumentList.Add(argument);
-        Process.Start(start)?.Dispose();
     }
 }

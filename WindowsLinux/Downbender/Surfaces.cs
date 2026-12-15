@@ -66,7 +66,10 @@ internal sealed class Surfaces : IDisposable
         {
             // macOS NSApp.isActive: Settings or a dialog in front counts as Downbender in front.
             IsActive = () => window.IsVisible && Focused(window),
-            System = notifications ?? (system && OperatingSystem.IsWindows() ? WindowsToasts.Create() : null),
+            System = notifications ?? (!system ? null
+                : OperatingSystem.IsWindows() ? WindowsToasts.Create()
+                : OperatingSystem.IsLinux() ? FreedesktopNotifications.Create(link => Dispatcher.UIThread.Post(() => Handle(link)))
+                : null),
             PlaySound = system ? Chimes.Play : _ => { },
             RequestAttention = () => Frontmost.RequestAttention(window),
             OpenApp = ShowWindow,

@@ -140,7 +140,7 @@ public partial class App : Application
         else if (OperatingSystem.IsLinux() && Desktop.Launcher() is { } launcher)
         {
             // The app menu entry, which also makes downbender:// links open this copy.
-            try { DesktopEntry.Install(launcher, LinuxPaths.DataHome(), DesktopEntry.MenuIcon, LinuxFileManager.Start); }
+            try { DesktopEntry.Install(launcher, LinuxPaths.DataHome(), DesktopEntry.MenuIcon, LinuxDesktop.Start); }
             catch (Exception) { }
         }
         // The tray icon, completion notices, clipboard offer and links of the real window.

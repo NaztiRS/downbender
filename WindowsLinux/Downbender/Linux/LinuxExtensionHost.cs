@@ -31,10 +31,10 @@ internal sealed class LinuxExtensionHost : IExtensionHost
     {
         var info = BrowserBridge.Info(browser);
         string program = Locate(info) ?? throw new FileNotFoundException($"{info.Name} is not installed.");
-        LinuxFileManager.Start([program, info.ExtensionsPage]);
+        LinuxDesktop.Start([program, info.ExtensionsPage]);
     }
 
     public void ShowFolder() => FileShell.Open(ExtensionFolder);
 
-    private static string? Locate(ExtensionBrowserInfo browser) => BrowserBridge.LocateLinux(browser, BrowserBridge.PathDirs(), File.Exists);
+    private static string? Locate(ExtensionBrowserInfo browser) => BrowserBridge.LocateLinux(browser, LinuxDesktop.PathDirs(), File.Exists);
 }
