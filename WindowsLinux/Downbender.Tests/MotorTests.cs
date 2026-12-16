@@ -17,6 +17,7 @@ internal static partial class Tests
         TestNames();
         TestOrphanedExtractions();
         await TestDirectRecovery();
+        await TestParallelRanges();
         await TestHeaderEncoding();
     }
 
@@ -193,6 +194,43 @@ internal static partial class Tests
         if (validator != null) File.WriteAllText(Path.Combine(job.Staging, "if-range"), validator);
         if (done != null) File.WriteAllText(Path.Combine(job.Staging, "file.done"), done);
         return job;
+    }
+
+    private static async Task TestParallelRanges()
+    {
+        byte[] data = new byte[(16 << 20) + 123];
+        new Random(42).NextBytes(data);
+        foreach (bool invalidate in new[] { false, true })
+        {
+            var job = Job(invalidate ? "fallback.bin" : "ranges.bin");
+            Directory.CreateDirectory(job.Staging);
+            int bounded = 0;
+            long resumedAt = -1;
+            using var client = new DirectClient(new Handler(request =>
+            {
+                var range = request.Headers.Range?.Ranges.Single();
+                long first = range?.From ?? 0;
+                long last = range?.To ?? data.Length - 1;
+                if (range?.To != null) Interlocked.Increment(ref bounded);
+                else if (range != null) resumedAt = first;
+
+                bool changed = invalidate && first == (8 << 20) && range?.To != null;
+                var response = new HttpResponseMessage(range == null ? HttpStatusCode.OK : HttpStatusCode.PartialContent)
+                {
+                    Content = new ByteArrayContent(data, (int)first, (int)(last - first + 1))
+                };
+                response.Headers.AcceptRanges.Add("bytes");
+                response.Headers.ETag = new EntityTagHeaderValue(changed ? "\"v2\"" : "\"v1\"");
+                if (range != null)
+                    response.Content.Headers.ContentRange = new ContentRangeHeaderValue(first, last, data.Length);
+                return response;
+            }));
+            string path = await client.DownloadAsync(job, new Progress<TransferProgress>(), default);
+            Check(bounded >= 4 && File.ReadAllBytes(path).SequenceEqual(data)
+                && resumedAt == (invalidate ? 8 << 20 : -1),
+                invalidate ? "Discard a batch with a changed ETag and resume from the last contiguous byte"
+                           : "Join bounded ranges including a short final block");
+        }
     }
 
     private static async Task TestDirectRecovery()
