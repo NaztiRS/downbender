@@ -43,7 +43,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
     private sealed class Interruption(string message, Exception? inner = null) : IOException(message, inner);
 
     private async Task<HttpResponseMessage> SendAsync(Uri url, HttpMethod method,
-        CancellationToken token, long offset = 0, RangeConditionHeaderValue? validator = null)
+        CancellationToken token, long offset = 0, RangeConditionHeaderValue? validator = null, long? end = null)
     {
         for (int redirects = 0; redirects <= 10; redirects++)
         {
@@ -52,7 +52,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
             request.Headers.UserAgent.ParseAdd("Downbender/1.0");
             if (validator != null)
             {
-                request.Headers.Range = new RangeHeaderValue(offset, null);
+                request.Headers.Range = new RangeHeaderValue(offset, end);
                 request.Headers.IfRange = validator;
             }
 
@@ -119,7 +119,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
             {
                 try
                 {
-                    await TransferAsync(job, part, progress, token);
+                    await TransferAsync(job, part, progress, token, attempt == 1);
                     break;
                 }
                 catch (Interruption error) when (attempt < MaxAttempts && !token.IsCancellationRequested)
@@ -134,7 +134,7 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
         return Files.Deliver(job, done, job.Title);
     }
 
-    private async Task TransferAsync(Download job, string part, IProgress<TransferProgress> progress, CancellationToken token)
+    private async Task TransferAsync(Download job, string part, IProgress<TransferProgress> progress, CancellationToken token, bool allowParallel)
     {
         string tag = Path.Combine(job.Staging, "if-range");
         string host = job.Url.Host;
@@ -183,6 +183,17 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
             if (total.HasValue && !root.StartsWith(@"\\") && new DriveInfo(root).AvailableFreeSpace < total - offset)
                 throw new IOException(Tr.T("Not enough free disk space."));
 
+            if (allowParallel && total.HasValue && total.Value - offset >= 16L << 20 &&
+                response.Headers.AcceptRanges.Contains("bytes") && headers.ContentEncoding.Count == 0 &&
+                response.Headers.ETag is { IsWeak: false, Tag: not "*" } strong)
+            {
+                response.Dispose();
+                if (await DownloadRangesAsync(job.Url, part, offset, total.Value, strong, progress, token)) return;
+                // Only complete, contiguous batches were appended. Resume with the existing validator.
+                await TransferAsync(job, part, progress, token, false);
+                return;
+            }
+
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             await using var input = await response.Content.ReadAsStreamAsync(token);
             await using (var output = new FileStream(part, FileMode.Append, FileAccess.Write, FileShare.None, 65536, true))
@@ -219,6 +230,60 @@ public sealed class DirectClient(HttpMessageHandler? handler = null) : IDisposab
                 if (total.HasValue && received != total)
                     throw new Interruption(Tr.T("{0} sent an incomplete file.", host));
             }
+        }
+    }
+
+    private async Task<bool> DownloadRangesAsync(Uri url, string part, long start, long total,
+        EntityTagHeaderValue tag, IProgress<TransferProgress> progress, CancellationToken token)
+    {
+        const int block = 2 << 20;
+        var buffer = new byte[4 * block];
+        var condition = new RangeConditionHeaderValue(tag);
+        var clock = Stopwatch.StartNew();
+        await using var output = new FileStream(part, FileMode.Append, FileAccess.Write, FileShare.None, 65536, true);
+        long pos = start;
+        while (pos < total)
+        {
+            int length = (int)Math.Min(buffer.Length, total - pos);
+            var requests = new List<Task<bool>>(4);
+            for (int i = 0; i < length; i += block)
+                requests.Add(ReadRangeAsync(pos + i, buffer.AsMemory(i, Math.Min(block, length - i))));
+            if ((await Task.WhenAll(requests)).Contains(false)) return false;
+            await output.WriteAsync(buffer.AsMemory(0, length), token);
+            pos += length;
+            string speed = FileInfoPreview.Bytes((long)((pos - start) / Math.Max(0.1, clock.Elapsed.TotalSeconds)));
+            string size = Tr.T("{0} of {1}", FileInfoPreview.Bytes(pos), FileInfoPreview.Bytes(total));
+            progress.Report(new(pos * 100d / total, $"{size}  ·  {speed}/s"));
+        }
+        return true;
+
+        async Task<bool> ReadRangeAsync(long first, Memory<byte> target)
+        {
+            long last = first + target.Length - 1;
+            try
+            {
+                using var response = await SendAsync(url, HttpMethod.Get, token, first, condition, last);
+                var headers = response.Content.Headers;
+                if (response.StatusCode != HttpStatusCode.PartialContent || !tag.Equals(response.Headers.ETag)
+                    || headers.ContentEncoding.Count != 0 || headers.ContentRange is not { Unit: "bytes" } range
+                    || range.From != first || range.To != last || range.Length != total
+                    || (headers.ContentLength is long size && size != target.Length)) return false;
+
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+                await using var stream = await response.Content.ReadAsStreamAsync(token);
+                while (!target.IsEmpty)
+                {
+                    idle.CancelAfter(IdleTimeout);
+                    int read = await stream.ReadAsync(target, idle.Token);
+                    if (read == 0) return false;
+                    target = target[read..];
+                }
+                idle.CancelAfter(IdleTimeout);
+                return await stream.ReadAsync(new byte[1], idle.Token) == 0;
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { return false; }
+            catch (HttpRequestException) { return false; }
+            catch (IOException) { return false; }
         }
     }
 
