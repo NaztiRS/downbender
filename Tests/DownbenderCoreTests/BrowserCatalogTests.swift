@@ -33,10 +33,28 @@ import Testing
 
     #expect(inventory.cookieBrowsers == [.edge, .safari, .firefox])
     #expect(inventory.chromiumBrowsers == [.edge])
-    #expect(inventory.installedCookieBrowser(rawValue: "safari") == .safari)
-    #expect(inventory.installedCookieBrowser(rawValue: "chrome") == nil)
-    #expect(inventory.installedCookieBrowser(rawValue: "unknown") == nil)
-    #expect(inventory.installedCookieBrowser(rawValue: nil) == nil)
+    #expect(inventory.availableCookieBrowser(rawValue: "safari") == .safari)
+    #expect(inventory.availableCookieBrowser(rawValue: "chrome") == nil)
+    #expect(inventory.availableCookieBrowser(rawValue: "unknown") == nil)
+    #expect(inventory.availableCookieBrowser(rawValue: nil) == nil)
+}
+
+@Test func browsersWithoutSavedCookiesAreNotOfferedForCookies() {
+    let installedBundleIDs: Set<String> = [
+        BrowserKind.chrome.applicationBundleIdentifier,
+        BrowserKind.edge.applicationBundleIdentifier,
+        BrowserKind.safari.applicationBundleIdentifier,
+    ]
+
+    let inventory = BrowserInventory.detect(
+        isBundleInstalled: { installedBundleIDs.contains($0) },
+        hasCookies: { $0 != .chrome }
+    )
+
+    #expect(inventory.cookieBrowsers == [.edge, .safari])
+    #expect(inventory.availableCookieBrowser(rawValue: "chrome") == nil)
+    // The browser extension does not need cookies: Chrome still gets it.
+    #expect(inventory.chromiumBrowsers == [.chrome, .edge])
 }
 
 @Test func chromiumBrowsersReuseTheSharedCatalog() {

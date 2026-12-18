@@ -16,9 +16,11 @@ struct ChromeIntegrationState {
 @MainActor
 enum BrowserApplicationDetector {
     static func inventory(workspace: NSWorkspace = .shared) -> BrowserInventory {
-        BrowserInventory.detect {
-            workspace.urlForApplication(withBundleIdentifier: $0) != nil
-        }
+        let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return BrowserInventory.detect(
+            isBundleInstalled: { workspace.urlForApplication(withBundleIdentifier: $0) != nil },
+            hasCookies: { BrowserCookieStore.hasCookies($0, applicationSupport: applicationSupport) }
+        )
     }
 }
 

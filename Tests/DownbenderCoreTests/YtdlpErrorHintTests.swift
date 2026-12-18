@@ -58,3 +58,20 @@ import Testing
     let hint = YtdlpErrorHint.hint(for: "Summary: ERROR: [Errno 1] Operation not permitted: <path>")
     #expect(hint?.suggestedAction == .openFullDiskAccess)
 }
+
+@Test func missingBrowserCookieDatabasePointsToCookieSettings() {
+    let raw = "ERROR: could not find chrome cookies database in <path>"
+    let hint = YtdlpErrorHint.hint(for: raw)
+    #expect(hint?.suggestedAction == .openSettings)
+    #expect(hint?.message.contains("couldn't find this browser's cookies") == true)
+    #expect(hint?.message.contains("Browser cookies") == true)
+    #expect(!YtdlpErrorHint.shouldOfferLatestFixes(for: raw))
+}
+
+@Test func missingCookieDatabaseWinsOverTheCookieOptionInDebugOutput() {
+    let raw = """
+    [debug] Command-line config: ['--cookies-from-browser', 'firefox']
+    ERROR: could not find firefox cookies database in '/Users/someone/Library/Application Support/Firefox/Profiles'
+    """
+    #expect(YtdlpErrorHint.hint(for: raw)?.message.contains("couldn't find this browser's cookies") == true)
+}

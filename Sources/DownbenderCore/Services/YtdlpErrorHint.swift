@@ -20,6 +20,14 @@ public enum YtdlpErrorHint {
 
     public static func hint(for raw: String) -> Hint? {
         let lower = raw.lowercased()
+        // The browser chosen for cookies has none saved (installed but never opened, say). Checked
+        // before the sign-in gate: yt-dlp's debug output repeats --cookies-from-browser.
+        if lower.contains("could not find"), lower.contains("cookies database") {
+            return Hint(
+                message: L("yt-dlp couldn't find this browser's cookies. Open the browser once and sign in, or choose another browser under “Browser cookies”."),
+                suggestedAction: .openSettings
+            )
+        }
         // YouTube's anti-bot gate: the fix is to read cookies from a browser (a Settings option).
         if lower.contains("not a bot") || lower.contains("sign in to confirm") || lower.contains("cookies-from-browser") {
             return Hint(

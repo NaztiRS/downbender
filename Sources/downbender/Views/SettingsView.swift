@@ -360,7 +360,7 @@ struct SettingsView: View {
         browserInventory = inventory
         chromeIntegration = ChromeIntegrationInstaller.status()
 
-        if let cookiesBrowser = model.cookiesBrowser, !inventory.installed.contains(cookiesBrowser) {
+        if let cookiesBrowser = model.cookiesBrowser, !inventory.cookieBrowsers.contains(cookiesBrowser) {
             model.cookiesBrowser = nil
         }
 

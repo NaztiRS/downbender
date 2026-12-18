@@ -410,6 +410,7 @@
   "size estimate unavailable": "tamaño estimado no disponible",
   "unidentified": "no identificada",
   "your browser": "tu navegador",
+  "yt-dlp couldn't find this browser's cookies. Open the browser once and sign in, or choose another browser under “Browser cookies”.": "yt-dlp no encontró las cookies de este navegador. Abre el navegador una vez e inicia sesión, o elige otro navegador en “Cookies del navegador”.",
   "yt-dlp download engine": "Motor de descarga yt-dlp",
   "yt-dlp failed while checking its version.": "yt-dlp falló al comprobar su versión.",
   "yt-dlp failed with no error message.": "yt-dlp falló sin ningún mensaje de error.",

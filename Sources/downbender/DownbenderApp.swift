@@ -383,7 +383,7 @@ struct DownbenderApp: App {
         let defaults = UserDefaults.standard
         let browserInventory = BrowserApplicationDetector.inventory()
         let storedCookiesBrowser = defaults.string(forKey: AppModel.cookiesBrowserKey)
-        let cookiesBrowser = browserInventory.installedCookieBrowser(rawValue: storedCookiesBrowser)
+        let cookiesBrowser = browserInventory.availableCookieBrowser(rawValue: storedCookiesBrowser)
         if storedCookiesBrowser != nil, cookiesBrowser == nil {
             defaults.removeObject(forKey: AppModel.cookiesBrowserKey)
         }

@@ -40,34 +40,43 @@ public enum BrowserKind: String, CaseIterable, Codable, Identifiable, Hashable, 
     }
 }
 
-/// Testable result of Launch Services browser detection. Detection never selects a
-/// cookie source automatically; it only limits the choices shown to installed apps.
+/// Testable result of browser detection. Detection never selects a cookie source
+/// automatically; it only limits the choices shown to installed apps that have saved cookies.
 public struct BrowserInventory: Equatable, Sendable {
     public let installed: Set<BrowserKind>
+    /// Browsers whose cookie database yt-dlp would find. An installed browser that was never
+    /// opened has none, and choosing it would make every analysis fail.
+    public let withCookies: Set<BrowserKind>
 
-    public init(installed: Set<BrowserKind>) {
+    public init(installed: Set<BrowserKind>, withCookies: Set<BrowserKind>? = nil) {
         self.installed = installed
+        self.withCookies = withCookies ?? installed
     }
 
-    public static func detect(isBundleInstalled: (String) -> Bool) -> BrowserInventory {
-        BrowserInventory(installed: Set(BrowserKind.allCases.filter {
+    public static func detect(
+        isBundleInstalled: (String) -> Bool,
+        hasCookies: (BrowserKind) -> Bool = { _ in true }
+    ) -> BrowserInventory {
+        let installed = Set(BrowserKind.allCases.filter {
             isBundleInstalled($0.applicationBundleIdentifier)
-        }))
+        })
+        return BrowserInventory(installed: installed, withCookies: installed.filter(hasCookies))
     }
 
     public var cookieBrowsers: [BrowserKind] {
-        BrowserKind.allCases.filter(installed.contains)
+        BrowserKind.allCases.filter { installed.contains($0) && withCookies.contains($0) }
     }
 
+    /// The browser extension needs only the app, not its cookies.
     public var chromiumBrowsers: [ChromiumBrowser] {
-        cookieBrowsers.compactMap(\.chromiumBrowser)
+        BrowserKind.allCases.filter(installed.contains).compactMap(\.chromiumBrowser)
     }
 
-    /// Restores a persisted cookie source only while its application is still installed.
-    public func installedCookieBrowser(rawValue: String?) -> BrowserKind? {
+    /// Restores a persisted cookie source only while it is still installed and has cookies.
+    public func availableCookieBrowser(rawValue: String?) -> BrowserKind? {
         guard let rawValue,
               let browser = BrowserKind(rawValue: rawValue),
-              installed.contains(browser)
+              cookieBrowsers.contains(browser)
         else { return nil }
         return browser
     }
