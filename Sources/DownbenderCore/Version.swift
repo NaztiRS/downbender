@@ -1,3 +1,3 @@
 public enum Downbender {
-    public static let version = "1.9.5"
+    public static let version = "1.9.6"
 }
