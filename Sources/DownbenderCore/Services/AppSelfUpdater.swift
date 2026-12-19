@@ -121,7 +121,7 @@ public struct AppSelfUpdater: Sendable {
         return length > 0 ? length : nil
     }
 
-    /// ditto (not unzip) preserves bundle structure, permissions and the ad-hoc signature.
+    /// ditto (not unzip) preserves bundle structure, permissions and the code signature.
     func extract(zip: URL) async throws -> URL {
         let dest = zip.deletingPathExtension().appendingPathExtension("extracted")
         try? FileManager.default.removeItem(at: dest)

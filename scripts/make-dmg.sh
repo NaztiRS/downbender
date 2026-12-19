@@ -30,7 +30,8 @@ mkdir -p "$STAGE"
 cp -R Downbender.app "$STAGE/"
 cp docs/assets/dmg-background.tiff \
   "$STAGE/Downbender.app/Contents/Resources/DMGBackground.tiff"
-codesign --force --sign - "$STAGE/Downbender.app"
+# Same certificate as scripts/bundle.sh, which already refused to build a release without it.
+codesign --force --sign "${DOWNBENDER_SIGN_IDENTITY:-Downbender}" "$STAGE/Downbender.app"
 codesign --verify --deep --strict "$STAGE/Downbender.app"
 
 create-dmg \

@@ -36,8 +36,8 @@ public enum YtdlpErrorHint {
             )
         }
         // macOS privacy (TCC) blocked a file: usually Safari's cookies, which only apps with Full
-        // Disk Access can read. Each update re-signs Downbender ad hoc, so an old grant stops
-        // matching and has to be added again.
+        // Disk Access can read. Up to 1.9.5 Downbender was signed ad hoc, which ties the grant to
+        // one exact build, so after updating from one of those it has to be added again.
         if lower.contains("operation not permitted") {
             return Hint(
                 message: L("macOS blocked Downbender from a protected file (Safari cookies need this). Turn on Downbender in System Settings → Privacy & Security → Full Disk Access — if it's already on, remove it with − and add it again — then reopen Downbender."),

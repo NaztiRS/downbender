@@ -11,6 +11,23 @@ APP="Downbender.app"
 BIN_NAME="downbender"
 BUNDLE_ID="com.naztirs.downbender"
 
+# Signed with the self-signed certificate from scripts/create-signing-cert.sh, not ad hoc: macOS
+# ties Full Disk Access (needed for Safari's cookies) to the signature, and only a certificate
+# stays the same from one version to the next. A release refuses to build without it; a debug
+# build falls back to ad hoc so a fresh checkout still builds.
+SIGN_IDENTITY="${DOWNBENDER_SIGN_IDENTITY:-Downbender}"
+IDENTITIES="$(security find-identity -p codesigning)"
+if ! grep -qF "\"$SIGN_IDENTITY\"" <<<"$IDENTITIES"; then
+  if [ "$CONFIG" = release ]; then
+    echo "error: the \"$SIGN_IDENTITY\" signing certificate is not in the keychain. Restore its" \
+      "backup; create a new one (scripts/create-signing-cert.sh) only if it is lost, because" \
+      "everyone then has to add Downbender to Full Disk Access again." >&2
+    exit 1
+  fi
+  echo "WARNING: no \"$SIGN_IDENTITY\" signing certificate; signing ad hoc"
+  SIGN_IDENTITY="-"
+fi
+
 swift build -c "$CONFIG"
 BIN_PATH=".build/$CONFIG/$BIN_NAME"
 HOST_PATH=".build/$CONFIG/downbender-native-host"
@@ -127,6 +144,8 @@ if [ -d "$APP/Contents/Resources/yt-dlp" ]; then
       esac
     done
 fi
-codesign --force --sign - "$APP/Contents/MacOS/downbender-native-host"
-codesign --force --sign - "$APP"
+# Nested tools above stay ad hoc: macOS checks Full Disk Access against Downbender itself, the
+# app that starts them.
+codesign --force --sign "$SIGN_IDENTITY" "$APP/Contents/MacOS/downbender-native-host"
+codesign --force --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP"

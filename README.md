@@ -252,7 +252,7 @@ Or manually:
 
 1. Download **[Downbender.dmg](https://github.com/NaztiRS/downbender/releases/latest/download/Downbender.dmg)**.
 2. Open the DMG and drag **Downbender** into **Applications**.
-3. Downbender is ad-hoc signed and not Apple-notarized, so macOS may block the first launch.
+3. Downbender is not Apple-notarized, so macOS may block the first launch.
    If you downloaded the official DMG and trust it, open **System Settings → Privacy &
    Security**, scroll down, and click **Open Anyway**. You only need to do this once.
 
